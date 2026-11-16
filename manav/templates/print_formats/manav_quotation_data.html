@@ -107,6 +107,12 @@
 	Later the same day: on a quotation "CIF Charges - <port>" takes the Port typed on the quotation
 	(custom_price_port), the hidden CIF Port only when Port is empty; the user typed Dubai and got
 	Chennai Sea Port.
+
+	CHANGE NOTE
+	Date: 2026-11-16
+	Change: Also used by Manav Spares Quotation (body_template manav_spares_quotation_body.html); it
+	reads q's customer, address, terms and signer and lists doc.items itself. Nothing here changed.
+	Reason: The user asked for a spares quotation template (MM/CHMER/041).
 -#}
 {%- macro person(name) -%}{{ (name or "").split(" (")[0] | trim }}{%- endmacro -%}
 {#- text of a field that may be stored as HTML: paragraph ends become new lines, tags are removed -#}

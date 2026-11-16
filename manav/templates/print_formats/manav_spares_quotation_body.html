@@ -1,0 +1,141 @@
+{#-
+	Layout of "Manav Spares Quotation": a letter-style quotation for spare parts, as on the Manav
+	Chennai spares quotation the user showed (Aaran 1 engineering, MM/CHMER/041, 16.04.2026).
+	Drawn from `q` (manav_quotation_data.html, which includes this file at its end) and from `doc`.
+
+	Top to bottom: letter head (every page, manav_page_frame.html); title QUOTATION; "Ref: <number>"
+	and the date written out ("April 16, 2026"); "M/s. <customer>" and the address; "Dear Sir,";
+	"Sub: <Subject>" (custom_subject, left out when empty); the table Sl.No | Description | Unit
+	price | Qty | Total Price with every line of the quotation (no machines / options grouping; the
+	quantity with its unit, "10 Nos"); under it Total, "Less Discount: <n>%", taxes and charges when
+	there are any, and Final Total; "Terms & Conditions :-" (the quotation's Terms); "Yours
+	faithfully", For <company>, the signer's signature, (NAME), designation and mobile.
+
+	Calculation (ERPNext's own figures, nothing added here):
+	- Total        = doc.total (the lines before the additional discount)
+	- Less Discount = doc.discount_amount (with additional_discount_percentage when set), placed
+	                  before the taxes, or after them when the discount is applied on the Grand Total
+	- Final Total  = doc.grand_total (= Total - Discount when there are no taxes)
+	Without a discount and without taxes only the Total row is printed.
+
+	Created: 2026-11-16, when the user asked for a quotation template like that spares quotation.
+-#}
+<style>
+	.msq { font-family: Verdana, Geneva, Arial, sans-serif; font-size: 10pt; color: #111; line-height: 1.4; }
+	.msq table { border-collapse: collapse; }
+	/* Frappe's print style forces 6px padding on every cell and a margin on every paragraph */
+	.print-format .msq td, .print-format .msq th { padding: 2px 6px !important; vertical-align: top; }
+	.print-format .msq p { margin: 0 !important; }
+	.msq .title { text-align: center; font-weight: bold; font-size: 12pt; text-decoration: underline; letter-spacing: 0.04em; margin: 4mm 0 6mm; }
+	.msq .gap { margin-top: 5mm; }
+	.msq .lines { width: 100%; margin-top: 5mm; }
+	.print-format .msq .lines th, .print-format .msq .lines td { border: 1px solid #000; }
+	/* black heads: Frappe's print style greys every th */
+	.print-format .msq .lines th { font-weight: bold; text-align: center; color: #000 !important; padding: 4px 6px 10px !important; }
+	.msq .lines tr { page-break-inside: avoid; }
+	.msq .num { text-align: right; white-space: nowrap; }
+	.msq .mid { text-align: center; white-space: nowrap; }
+	.msq .terms-head { font-weight: bold; text-decoration: underline; margin-top: 10mm; margin-bottom: 3mm; }
+	/* the Terms are kept as the text editor's HTML (often a No. | Term | Details table): no lines */
+	.msq .terms table { width: 100%; }
+	.print-format .msq .terms td { border: 0 !important; padding: 1px 4px 1px 0 !important; }
+	.msq .sign { margin-top: 12mm; page-break-inside: avoid; }
+</style>
+
+{#- the date written out as on the sample, "April 16, 2026" -#}
+{% set msq_date = frappe.utils.getdate(doc.transaction_date) if doc.transaction_date else None %}
+{#- the signer (Signed By, a Sales Person) -> Employee Master: designation is in q, the mobile is read here -#}
+{% set msq_signer_code = frappe.db.get_value("Sales Person", doc.custom_signed_by, "custom_employee_code") if doc.get("custom_signed_by") else None %}
+{% set msq_mobile = frappe.db.get_value("Employee Master", msq_signer_code, "mobile_no") if msq_signer_code else None %}
+{#- amounts as plain digits in the site's number format (Indian grouping on this site: 1,76,200.00);
+    the currency is named in the column heads when it is not INR -#}
+{% macro money(value) %}{{ frappe.utils.fmt_money(value or 0, 2) }}{% endmacro %}
+{% set msq_currency = "" if (doc.currency or "INR") == "INR" else " (" ~ q.currency_label ~ ")" %}
+{% set msq_taxes = (doc.get("taxes") or []) | selectattr("tax_amount") | list %}
+{% set msq_discount_after_tax = doc.apply_discount_on == "Grand Total" %}
+
+{% set frame_body %}
+<div class="msq">
+	<div class="title">QUOTATION</div>
+
+	<div>Ref: {{ doc.name }}</div>
+	<div>{% if msq_date %}{{ msq_date.strftime("%B") }} {{ msq_date.day }}, {{ msq_date.year }}{% endif %}</div>
+
+	<div class="gap">
+		<div>M/s. {{ q.customer_name or "" }}</div>
+		{% if q.address %}<div>{{ q.address }}</div>{% endif %}
+	</div>
+
+	<div class="gap">Dear Sir,</div>
+
+	{% if doc.get("custom_subject") %}<div class="gap">Sub: {{ doc.custom_subject }}</div>{% endif %}
+
+	<table class="lines">
+		<thead>
+			<tr>
+				<th style="width: 10%;">Sl.No.</th>
+				<th>Description</th>
+				<th style="width: 16%;">Unit price{{ msq_currency }}</th>
+				<th style="width: 12%;">Qty</th>
+				<th style="width: 18%;">Total Price{{ msq_currency }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in doc.items %}
+			<tr>
+				<td>{{ loop.index }}.</td>
+				<td>{{ item.item_name or item.item_code }}</td>
+				<td class="num">{{ money(item.rate) }}</td>
+				{#- 10 Nos / 1 set: the quantity without needless decimals, then its unit -#}
+				<td class="mid">{{ "%g" | format(frappe.utils.flt(item.qty)) }} {{ item.uom or "" }}</td>
+				<td class="num">{{ money(item.amount) }}</td>
+			</tr>
+			{% endfor %}
+
+			<tr><td colspan="4" class="num">Total</td><td class="num">{{ money(doc.total) }}</td></tr>
+
+			{% set discount_row %}
+			{% if frappe.utils.flt(doc.discount_amount) %}
+			<tr>
+				<td colspan="4" class="num">Less Discount{% if frappe.utils.flt(doc.additional_discount_percentage) %}: {{ "%g" | format(frappe.utils.flt(doc.additional_discount_percentage)) }}%{% endif %}</td>
+				{#- printed without a minus sign: the row's label already says "Less" -#}
+				<td class="num">{{ money(frappe.utils.flt(doc.discount_amount) | abs) }}</td>
+			</tr>
+			{% endif %}
+			{% endset %}
+
+			{% if not msq_discount_after_tax %}{{ discount_row }}{% endif %}
+			{#- taxes / charges entered on the quotation (none when GST is quoted as extra in the terms) -#}
+			{% for tax in msq_taxes %}
+			<tr>
+				<td colspan="4" class="num">{{ tax.description or tax.account_head }}{% if frappe.utils.flt(tax.rate) %} @ {{ "%g" | format(tax.rate) }}%{% endif %}</td>
+				<td class="num">{{ money(tax.tax_amount) }}</td>
+			</tr>
+			{% endfor %}
+			{% if msq_discount_after_tax %}{{ discount_row }}{% endif %}
+
+			{% if frappe.utils.flt(doc.discount_amount) or msq_taxes %}
+			<tr><td colspan="4" class="num">Final Total</td><td class="num">{{ money(doc.grand_total) }}</td></tr>
+			{% endif %}
+		</tbody>
+	</table>
+
+	{% if q.terms %}
+	<div class="terms-head">Terms &amp; Conditions :-</div>
+	<div class="terms">{{ q.terms }}</div>
+	{% endif %}
+
+	<div class="sign">
+		<div>Yours faithfully</div>
+		<div>For {{ (q.company or "") | upper }}</div>
+		{#- the Signed By sales person's signature image, unless Print Signature is switched off (q.signature) -#}
+		{% if q.signature %}<div style="height: 14mm;"><img src="{{ q.signature }}" style="max-height: 14mm; max-width: 50mm;"></div>
+		{% else %}<div style="height: 14mm;"></div>{% endif %}
+		{% if q.signer %}<div>({{ q.signer | upper }})</div>{% endif %}
+		{% if q.designation %}<div>{{ q.designation | upper }}</div>{% endif %}
+		{% if msq_mobile %}<div>Mob: {{ msq_mobile }}</div>{% endif %}
+	</div>
+</div>
+{% endset %}
+{#- letter head at the top and its footer with "Page n of m" at the foot of every page -#}
+{% include "manav/templates/print_formats/manav_page_frame.html" %}

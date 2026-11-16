@@ -195,6 +195,13 @@ Order formats (later the same day also ERPNext's "Proforma Invoice"). The Final 
 Invoice with HSN Code" (DEFAULT_PI_PRINT_FORMAT). Print Settings "Print the PDF" is switched on, so
 that the Print button prints the server's PDF (head and page number on every page).
 Reason: The user asked for only those three formats on the quotation, the Draft PI and the Final PI.
+
+CHANGE NOTE
+Date: 2026-11-16
+Change: Quotation "Subject" (custom_subject), under Customer Ref. Date, printed as "Sub: ..." by the
+new print format Manav Spares Quotation.
+Reason: The user asked for a quotation template like the Chennai spares quotation (MM/CHMER/041),
+which has a subject line.
 """
 
 import json
@@ -275,9 +282,19 @@ ERPNEXT_FIELDS = {
 			"insert_after": "custom_your_reference",
 		},
 		{
+			# 2026-11-16: the "Sub: ..." line of Manav Spares Quotation, e.g. "CHMER G43S
+			# sl.no.M18050345 - spares requirement - Reg."; not printed when empty
+			"fieldname": "custom_subject",
+			"label": "Subject",
+			"fieldtype": "Small Text",
+			"insert_after": "custom_your_reference_date",
+			"description": "Printed as \"Sub:\" on Manav Spares Quotation",
+		},
+		{
 			"fieldname": "custom_manav_column_1",
 			"fieldtype": "Column Break",
-			"insert_after": "custom_your_reference_date",
+			# 2026-11-16: after Subject (was after Customer Ref. Date)
+			"insert_after": "custom_subject",
 		},
 		{
 			"fieldname": "custom_signed_by",
