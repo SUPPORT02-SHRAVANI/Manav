@@ -29,6 +29,34 @@ Changes to the Manav app, newest first.
   order was right in all eight. Not checked on the site or in a PDF.
 - Pending: Check both formats on the site with a CIF quotation.
 
+## 2026-11-16
+
+**New quotation print format "Manav Spares Quotation".**
+
+- Summary: a letter-style quotation for spare parts: title QUOTATION, "Ref: <quotation no.>", the
+  date written out ("April 16, 2026"), "M/s. <customer>" with the address, "Dear Sir,", "Sub: ...",
+  the table Sl.No. | Description (item name) | Unit price | Qty (with unit, "10 Nos") | Total Price,
+  then Total, "Less Discount: <n>%" (the quotation's additional discount), taxes / charges when there
+  are any, Final Total (grand total); "Terms & Conditions :-" (the quotation's Terms); Yours
+  faithfully, For <company>, the Signed By signature (unless Print Signature is off), (NAME),
+  designation and mobile (Employee Master). Letter head and footer on every page as in the other
+  Manav prints. Non-INR quotations name the currency in the price heads ("Unit price (US$)").
+  New Quotation field "Subject" (custom_subject, under Customer Ref. Date) for the "Sub:" line; also
+  copied to Sales Order like the other Manav quotation fields.
+- Reason: the user asked for a quotation template like the Chennai spares quotation MM/CHMER/041
+  (Aaran 1 engineering, 16.04.2026).
+- Files: `manav/manav/print_format/manav_spares_quotation/` (new),
+  `manav/templates/print_formats/manav_spares_quotation_body.html` (new),
+  `manav/templates/print_formats/manav_quotation_data.html` (note only),
+  `manav/manav/erpnext_fields.py` (custom_subject).
+- Testing (manav.local): `bench migrate` ran; the print format and the Subject field exist. PDF
+  rendered for 26QX000090 and 26QX000091, and for an unsaved copy of 26QX000090 with the sample's four
+  spares and 15% discount: Total 1,76,200.00, Less Discount 15% 26,430.00, Final Total 1,49,770.00, as
+  on the sample. Not seen: the letter head in the PDF (manav.local's wkhtmltopdf ignores header /
+  footer, the same for every Manav format), a quotation with taxes, the signature image, designation
+  and mobile (the test signer has none), and the browser Print view.
+- Pending: deploy to live (`bench migrate` there); check one real spares quotation on live.
+
 ## 2026-11-13
 
 **Quotation prints: the CIF line takes the Port typed on the quotation.**
