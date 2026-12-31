@@ -2,6 +2,33 @@
 
 Changes to the Manav app, newest first.
 
+## 2026-12-31
+
+**Classic print: the Ex-Works price line is just above the CIF / port line.**
+
+- Summary: With CIF charges, "Prices : Ex-Works, ...  US$ <amount>" is printed after the machine's
+  points, directly above "CIF Charges - <port>". Without CIF charges it stays under the machine's
+  name. Jagdeep prints are unchanged.
+- Reason: The user asked for the Ex-Works line to come down above the port line.
+- Files: `manav/templates/print_formats/manav_classic_quotation_body.html` (also draws the Classic
+  Draft PI and Classic Proforma Invoice, so they change the same way).
+- Testing: Template rendered locally with Jinja2 and sample data for two machines: CIF field, CIF
+  row in Taxes and Charges, IGST only, no charges, Jagdeep. The line order was right in all five.
+  Not checked on the site or in a PDF.
+- Pending: Check a CIF quotation (e.g. 26QX000008) on the site. The Banded and Bordered formats
+  still print the price under the machine's name.
+
+**Modern and HSN prints: the Ex-Works price line is just above the CIF / port line too.**
+
+- Summary: The same rule as in the Classic print, for Manav Modern Quotation and Quotation with HSN
+  Code. Without CIF charges the price stays under the machine's name; Jagdeep is unchanged.
+- Reason: The user asked for the same change in these two formats.
+- Files: `manav/templates/print_formats/manav_modern_quotation_body.html`.
+- Testing: The file parses, and its line_row macro was rendered locally with Jinja2 and sample data
+  for two machines, with and without the HSN column: CIF, IGST only, no charges, Jagdeep. The line
+  order was right in all eight. Not checked on the site or in a PDF.
+- Pending: Check both formats on the site with a CIF quotation.
+
 ## 2026-11-13
 
 **Quotation prints: the CIF line takes the Port typed on the quotation.**

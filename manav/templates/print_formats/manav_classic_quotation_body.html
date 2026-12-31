@@ -74,6 +74,12 @@
 	address there runs on with commas; the letter head is at most 22 mm high. "CC :" prints the
 	Signed By sales person.
 	Reason: The user asked for that box on every printed page, and for the signer's name in CC.
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: With CIF charges, the "Prices : <basis>  US$ <amount>" line is printed after the machine's
+	points, directly above "CIF Charges - <port>". Without CIF charges it stays under the name.
+	Reason: The user asked for the Ex-Works line to come down above the port line.
 -#}
 <style>
 	.mcq { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -187,6 +193,11 @@
 {% set frame_body %}
 <div class="mcq">
 
+	{#- 2026-12-31: the price line goes below the points for Jagdeep, and when there is a CIF line for
+	    it to stand above: the CIF Charges field (q.cif_line) or a "CIF ..." row in Taxes and Charges.
+	    Decided once for the whole document, so every machine is laid out the same way. -#}
+	{% set tax_names = " " ~ (q.tax_lines | map(attribute=0) | join(" ") | upper) ~ " " %}
+	{% set price_below = q.is_jagdeep or q.cif_line or " CIF " in tax_names %}
 	{% for machine in q.machines %}
 	<div class="machine{% if not loop.first %} new-page{% endif %}">
 		<table class="machine-head">
@@ -201,9 +212,9 @@
 		{#- "Prices : <basis>" with the machine's own amount (not its options), as on the old print.
 		    2026-11-12: right under the machine's name (was after its points), the user's request.
 		    2026-11-13: Jagdeep: after the points, as on the old Jagdeep print; a 0 amount is left
-		    blank (machine.price_zero). -#}
+		    blank (machine.price_zero). 2026-12-31: also after the points with CIF (price_below). -#}
 		{% set price_line %}
-		<table class="price-lines" style="margin-top: {{ '6px' if q.is_jagdeep else '2px' }};">
+		<table class="price-lines" style="margin-top: {{ '6px' if price_below else '2px' }};">
 			<tr>
 				<td style="width: 8%;"></td>
 				{#- 2026-11-04: bold, as before (for a while that day it was not bold; the user asked for bold) -#}
@@ -213,7 +224,7 @@
 			</tr>
 		</table>
 		{% endset %}
-		{% if not q.is_jagdeep %}{{ price_line }}{% endif %}
+		{% if not price_below %}{{ price_line }}{% endif %}
 
 		{% if machine.bullets %}
 		<table class="bullets">
@@ -228,7 +239,7 @@
 			{% endfor %}
 		</table>
 		{% endif %}
-		{% if q.is_jagdeep %}{{ price_line }}{% endif %}
+		{% if price_below %}{{ price_line }}{% endif %}
 
 		{#- under the last machine's points: CIF charges and other charges, a dotted leader each
 		    (2026-11-12: a table of their own, as the machine's price line moved under its name) -#}

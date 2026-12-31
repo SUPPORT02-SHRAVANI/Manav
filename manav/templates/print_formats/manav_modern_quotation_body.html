@@ -352,6 +352,13 @@
 	US$ 5000.00" in the price column with the machine price's currency mark, as on Manav Classic
 	Quotation; the separate charge lines after the table are left for a quotation without a machine.
 	Reason: The user asked for the CIF charges and port in Modern as in the Classic format.
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: Quotation prints (Manav Modern Quotation, Quotation with HSN Code): with CIF charges, the
+	machine's "Prices : ...  US$ <amount>" row is printed after its points, directly above
+	"CIF Charges - <port>". Without CIF charges it stays under the name.
+	Reason: The user asked for the Ex-Works line above the port line, as in the Classic format.
 -#}
 {#- one point of a description: "!text" (a bold list item, 2026-11-03) in bold, else as it is -#}
 {%- macro point_html(point) -%}{%- if (point or "").startswith("!") -%}<b>{{ point[1:] }}</b>{%- else -%}{{ point }}{%- endif -%}{%- endmacro -%}
@@ -461,7 +468,11 @@
 	</tr>
 	{% endif %}
 	{% endset %}
-	{% if not q.is_jagdeep %}{{ price_row }}{% endif %}
+	{#- 2026-12-31: also after the points when a CIF line is printed for it to stand above (the CIF
+	    Charges field or a "CIF ..." row in Taxes and Charges), the same rule as Manav Classic Quotation -#}
+	{% set charge_names = " " ~ ((q.charge_lines or []) | map(attribute=0) | join(" ") | upper) ~ " " %}
+	{% set price_below = q.is_jagdeep or " CIF " in charge_names %}
+	{% if not price_below %}{{ price_row }}{% endif %}
 	{#- the description as points in two columns, reading down the left column first; the
 	    picture, when given, on their left -#}
 	{% set image = line.image if pic else "" %}
@@ -492,7 +503,7 @@
 		</td>
 	</tr>
 	{% endif %}
-	{% if q.is_jagdeep %}{{ price_row }}{% endif %}
+	{% if price_below %}{{ price_row }}{% endif %}
 	{#- 2026-11-13: under the last machine's points, the CIF charges and other charges as on Manav
 	    Classic Quotation: "CIF Charges - <port> . . . .  US$ 5000.00" in the price column, with the
 	    machine price's currency mark (US$ / Rs.) instead of the code (USD); printed here instead of
