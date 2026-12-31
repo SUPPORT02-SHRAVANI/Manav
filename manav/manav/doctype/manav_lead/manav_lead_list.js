@@ -7,6 +7,9 @@
 //         0 red, 1-2 orange, 3-4 blue, 5+ green.
 // Reason: The user asked to see each lead's number of visits in the lead list, highlighted by colour.
 
+// 2026-12-31: the shared dropdown functions (Frappe puts the file's content here)
+{% include "manav/public/js/manav_lead_dropdowns.js" %}
+
 // Badge colours for a visit count: [background, text].
 function manav_visit_badge_colours(count) {
 	if (count <= 0) return ["#FDE2E1", "#C0392B"]; // no visit yet
@@ -17,14 +20,13 @@ function manav_visit_badge_colours(count) {
 
 frappe.listview_settings["Manav Lead"] = {
 	add_fields: ["status", "visit_count"],
+	// 2026-12-31: load the status colours of the master, then draw the list with them
+	onload(listview) {
+		manav.lead_dropdowns.colour_list(listview); // 2026-12-31: public/js/manav_lead_dropdowns.js
+	},
 	get_indicator(doc) {
-		const colours = {
-			Open: "blue",
-			"Pending to Qualify": "orange",
-			Qualified: "green",
-			Closed: "gray",
-		};
-		return [__(doc.status), colours[doc.status] || "gray", "status,=," + doc.status];
+		const status = manav.lead_dropdowns.info("Manav Lead Status", doc.status); // 2026-12-31: was a fixed colour list
+		return [__(doc.status), status.list_color || "gray", "status,=," + doc.status]; // 2026-12-31: colour of the master
 	},
 	formatters: {
 		visit_count(value) {

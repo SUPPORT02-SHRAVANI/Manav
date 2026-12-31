@@ -33,11 +33,14 @@ from frappe.utils import flt, nowdate
 # Base class of every DocType controller.
 from frappe.model.document import Document
 
+from manav.manav.lead_dropdowns import fill_defaults  # 2026-12-31: default values of the dropdown masters
+
 
 # Controller of Manav Lead.
 class ManavLead(Document):
 	# Set the LMS-style defaults before the document is validated.
 	def before_validate(self):
+		fill_defaults(self)  # 2026-12-31: empty Status / Location get the default of their master
 		# Lead Date defaults to today.
 		if not self.lead_date:
 			self.lead_date = nowdate()

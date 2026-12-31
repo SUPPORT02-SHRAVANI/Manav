@@ -4,6 +4,26 @@ Changes to the Manav app, newest first.
 
 ## 2026-12-31
 
+**Lead Management: the small dropdowns of leads and visits are masters now; numbered stages on the visit.**
+
+- Summary: Lead Status, Location, Sector, Type of Company, Business Size, Visit Type and Reason of
+  Visit were fixed lists; each is now a master with its own order, colour, icon, default value,
+  Closed / Qualified ticks and branch (each master has only the settings it needs). The lists, the
+  dashboard, the Leads page, the reports and Make Quotation read them. The masters are in the Lead
+  Management menu under Masters. The visit's Stage shows its number ("3. RFQ"); the plain name is saved.
+- Reason: The user asked that every small dropdown of Lead Management is a master, and for numbers
+  on the visit's stages.
+- Files: new `manav/manav/lead_dropdowns.py`, `lead_dropdown_data.json`,
+  `manav/public/js/manav_lead_dropdowns.js` and doctypes manav_lead_status, manav_lead_location,
+  manav_lead_sector, manav_company_type, manav_business_size, manav_visit_type, manav_visit_reason;
+  changed manav_lead, manav_visit, `lead_api.py`, `lead_board.py`, `lead_setup.py`, the pages
+  manav_lead_dashboard and manav_leads_board, four lead / visit reports, the Lead Management
+  workspace and sidebars, `e2e/tests/03-doctypes.spec.ts`, `07-lead-flow.spec.ts`.
+- Testing: Python, JSON and JavaScript parse; the starting values match the masters' fields. Not
+  checked on a site: migrate, forms, lists and the e2e tests.
+- Pending: `bench migrate` fills the empty masters with the old options and with values already used
+  on leads and visits. After it, open an old lead and an old visit and save a new one of each.
+
 **Classic print: the Ex-Works price line is just above the CIF / port line.**
 
 - Summary: With CIF charges, "Prices : Ex-Works, ...  US$ <amount>" is printed after the machine's

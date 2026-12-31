@@ -43,13 +43,7 @@ from frappe.utils import add_days, cint, flt, getdate, today
 # Sales Person of a login user (Discussion With / Signed By on the quotation).
 from manav.manav.quotation import sales_person_for_user
 
-# The lead's Location -> the Manav branch of the quotation (branches.py).
-LOCATION_BRANCHES = {
-	"BANGALORE": "Manav Marketing - Bangalore",
-	"FTWZ": "Manav Marketing - FTWZ",
-	"CHENNAI": "Manav Marketing - Chennai",
-	"COIMBATORE": "Manav Marketing - Coimbatore",
-}
+from manav.manav.lead_dropdowns import LOCATION, STATUS, get_rows  # 2026-12-31: locations and statuses are masters
 
 # The stage fields: on the lead (where it stands now) and on the DVR (where the DVR moves it).
 LEAD_BOARD_FIELDS = {
@@ -102,10 +96,9 @@ LEAD_BOARD_FIELDS = {
 		},
 		{
 			"fieldname": "lead_status",
-			"fieldtype": "Select",
+			"fieldtype": "Link",  # 2026-12-31: was a Select with the lead's options
 			"label": "Lead Status",
-			# Filled from Manav Lead's Status options in setup_lead_board_fields.
-			"options": "",
+			"options": STATUS,  # 2026-12-31: the lead status master
 			"insert_after": "stage",
 			"description": "The lead's status after this visit. Empty: unchanged.",
 		},
@@ -130,11 +123,11 @@ def setup_lead_board_fields():
 	if not (frappe.db.exists("DocType", "Manav Lead Stage") and frappe.db.exists("DocType", "Manav Visit")):
 		return
 	fields = {dt: f for dt, f in LEAD_BOARD_FIELDS.items() if frappe.db.exists("DocType", dt)}
-	# The DVR's Lead Status offers the lead's statuses (blank = keep the lead's status).
-	lead_status = frappe.get_meta("Manav Lead").get_field("status")
-	for field in LEAD_BOARD_FIELDS["Manav Visit"]:
-		if field["fieldname"] == "lead_status":
-			field["options"] = "\n" + (lead_status.options or "")
+	# 2026-12-31: Frappe refuses Select -> Link on a custom field; both are the same column, so it is set directly.
+	old_field = {"dt": "Manav Visit", "fieldname": "lead_status", "fieldtype": "Select"}  # 2026-12-31: the old dropdown
+	if name := frappe.db.exists("Custom Field", old_field):  # 2026-12-31: only the first migrate finds it
+		frappe.db.set_value("Custom Field", name, {"fieldtype": "Link", "options": STATUS})  # 2026-12-31: now the master
+		frappe.clear_cache(doctype="Manav Visit")  # 2026-12-31: the visit form shows the change at once
 	create_custom_fields(fields, update=True)
 
 	# Leads made before stages existed start at the first stage.
@@ -236,16 +229,17 @@ def stage_after(stage):
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def stage_query(doctype, txt, searchfield, start, page_len, filters):
-	return frappe.get_all(
-		"Manav Lead Stage",
-		filters={"stage_name": ["like", f"%{txt or ''}%"]},
-		fields=["name"],
-		order_by="sequence asc, name asc",
-		# All stages at once (there are about 12): the dropdown's usual limit of 10 would hide the
-		# last stages (Installation) unless typed.
-		page_length=200,
-		as_list=True,
-	)
+	# 2026-12-31: all stages in order (no limit: the dropdown's usual 10 would hide the last ones)
+	stages = frappe.get_all("Manav Lead Stage", order_by="sequence asc, name asc", pluck="name", limit_page_length=0)
+	typed = (txt or "").strip().lower()  # 2026-12-31: what the user typed, a name or a number
+	# 2026-12-31: (stage, its number 1, 2, 3...); the number is the place among all stages, so it stays the
+	# same while typing. The visit form shows it as "3. RFQ" (manav_visit.js, number_stages).
+	return [
+		(stage, str(number))  # 2026-12-31: only the name is saved
+		for number, stage in enumerate(stages, start=1)  # 2026-12-31: numbered from 1 without gaps
+		# 2026-12-31: found by name ("rfq"), number ("3") or the shown text ("3. rfq")
+		if typed in stage.lower() or typed == str(number) or ("." in typed and f"{number}. {stage}".lower().startswith(typed))  # 2026-12-31
+	]
 
 
 # Next Stage button: move the lead to the stage after its current one, with the next follow-up
@@ -323,13 +317,14 @@ def get_lead_board():
 		lead.draft_pi = q.get("custom_draft_pi_no")
 		lead.final_pi = q.get("custom_pi_no")
 
-	status_field = frappe.get_meta("Manav Lead").get_field("status")
+	statuses = get_rows(STATUS)  # 2026-12-31: the status master, was the field's options
 	return {
 		"leads": leads,
 		"stages": frappe.get_all(
 			"Manav Lead Stage", fields=["name", "sequence", "days", "make_quotation"], order_by="sequence asc"
 		),
-		"statuses": [s for s in (status_field.options or "").split("\n") if s],
+		"statuses": [s.name for s in statuses],  # 2026-12-31: names in the master's order
+		"status_info": statuses,  # 2026-12-31: their colour and Closed tick
 		"today": today(),
 	}
 
@@ -360,7 +355,7 @@ def make_quotation(lead):
 	qtn.custom_haas_customer_id = lead.haas_cust_id or frappe.db.get_value(
 		"Customer", customer, "custom_haas_customer_id"
 	)
-	branch = LOCATION_BRANCHES.get((lead.location or "").upper())
+	branch = next((r.get("branch") for r in get_rows(LOCATION) if r.name == lead.location), None)  # 2026-12-31: Branch of the location master
 	if branch and frappe.db.exists("Branch", branch):
 		qtn.custom_branch = branch
 	# The lead's Sales Engineer (a Sales Person since 2026-11-03), else the salesperson who owns the lead.

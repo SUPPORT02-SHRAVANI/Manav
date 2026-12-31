@@ -11,6 +11,9 @@ from collections import defaultdict
 
 # Frappe framework.
 import frappe
+
+from manav.manav.lead_dropdowns import STATUS, names_with  # 2026-12-31: the lead statuses are a master
+
 # Translation function for messages shown to the user.
 from frappe import _
 # To decimal number.
@@ -55,11 +58,12 @@ def get_data(filters, group_by):
 	# The grouping field plus status and quotation; de-duplicated when the group is "status".
 	fields = list(dict.fromkeys([group_by, "status", "quotation"]))
 
+	qualified = names_with(STATUS, "is_qualified")  # 2026-12-31: statuses with Qualified ticked
 	# get_list applies the user's permissions (a salesperson sees only their own leads).
 	for lead in frappe.get_list("Manav Lead", filters=lead_filters, fields=fields, limit_page_length=0):
 		bucket = agg[lead.get(group_by) or not_set]
 		bucket["leads"] += 1
-		if lead.status == "Qualified":
+		if lead.status in qualified:  # 2026-12-31: by the master's tick
 			bucket["qualified"] += 1
 		if lead.quotation:
 			bucket["converted"] += 1

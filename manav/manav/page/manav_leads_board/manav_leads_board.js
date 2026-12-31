@@ -39,13 +39,9 @@ frappe.pages["manav-leads-board"].on_page_load = function (wrapper) {
 		single_column: true,
 	});
 
-	// Colour of each lead status (same as the Manav Lead list).
-	const STATUS_COLOURS = {
-		Open: "#1d89e2",
-		"Pending to Qualify": "#f08c00",
-		Qualified: "#28a745",
-		Closed: "#8d969e",
-	};
+	// 2026-12-31: a lead status with its colour and Closed tick, from the master Manav Lead Status
+	const status_info = (name) => (state.data.status_info || []).find((s) => s.name === name) || {}; // 2026-12-31
+	const status_colour = (name) => status_info(name).hex || "#8d969e"; // 2026-12-31: gray when unknown
 	// Avatar colours, picked by the company name.
 	const AVATAR_COLOURS = ["#7c3aed", "#1d89e2", "#0ca678", "#f08c00", "#e64980", "#4263eb", "#0b7285", "#d9480f"];
 	const ICONS = {
@@ -309,7 +305,7 @@ frappe.pages["manav-leads-board"].on_page_load = function (wrapper) {
 
 	// Days from today to `date`: < 0 overdue, 0 today, > 0 later.
 	const days_to = (date) => frappe.datetime.get_day_diff(date, state.data.today);
-	const is_closed = (lead) => lead.status === "Closed";
+	const is_closed = (lead) => Boolean(status_info(lead.status).is_closed); // 2026-12-31: by the master's Closed tick
 	const is_overdue = (lead) => !is_closed(lead) && lead.next_followup_date && days_to(lead.next_followup_date) < 0;
 	const is_today = (lead) => !is_closed(lead) && lead.next_followup_date && days_to(lead.next_followup_date) === 0;
 	const is_week = (lead) => {
@@ -388,7 +384,7 @@ frappe.pages["manav-leads-board"].on_page_load = function (wrapper) {
 	function render_status_tabs() {
 		const pool = state.data.leads;
 		const tabs = [{ key: "", label: __("All"), n: pool.length }].concat(
-			state.data.statuses.map((s) => ({ key: s, label: __(s), n: pool.filter((l) => l.status === s).length, dot: STATUS_COLOURS[s] || "#8d969e" }))
+			state.data.statuses.map((s) => ({ key: s, label: __(s), n: pool.filter((l) => l.status === s).length, dot: status_colour(s) })) // 2026-12-31: master's colour
 		);
 		$seg.empty();
 		tabs.forEach((t) => {
@@ -427,7 +423,7 @@ frappe.pages["manav-leads-board"].on_page_load = function (wrapper) {
 		return $(`
 			<div class="mlb-row ${state.selected === lead.name ? "sel" : ""}" data-name="${esc(lead.name)}">
 				<div class="mlb-av" style="--a:${a}">${esc(initials(lead.company_name))}
-					<span class="sd" style="background:${STATUS_COLOURS[lead.status] || "#8d969e"}" title="${esc(__(lead.status))}"></span></div>
+					<span class="sd" style="background:${status_colour(lead.status)}" title="${esc(__(lead.status))}"></span></div>
 				<div class="mlb-rmain">
 					<div class="mlb-rtop">
 						<span class="mlb-rname">${esc(lead.company_name || lead.name)}</span>
@@ -528,7 +524,7 @@ frappe.pages["manav-leads-board"].on_page_load = function (wrapper) {
 		const next = stage_after(lead);
 		const due = due_info(lead);
 		const a = avatar_colour(lead.company_name);
-		const colour = STATUS_COLOURS[lead.status] || "#8d969e";
+		const colour = status_colour(lead.status); // 2026-12-31: master's colour
 		const product = [lead.product_type, lead.product].filter(Boolean).join(" · ");
 		const steps = stages.map((s, i) => `<i class="${i < idx ? "done" : i === idx ? "cur" : ""}" title="${esc(s.name)}"></i>`).join("");
 

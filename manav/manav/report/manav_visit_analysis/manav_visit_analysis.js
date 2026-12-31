@@ -22,14 +22,14 @@ frappe.query_reports["Manav Visit Analysis"] = {
 		{
 			fieldname: "location",
 			label: __("Location"),
-			fieldtype: "Select",
-			options: "\nBANGALORE\nFTWZ\nCHENNAI\nCOIMBATORE",
+			fieldtype: "Link", // 2026-12-31: was a fixed list
+			options: "Manav Lead Location", // 2026-12-31: the location master
 		},
 		{
 			fieldname: "visit_purpose",
 			label: __("Reason of Visit"),
-			fieldtype: "Select",
-			options: "\nNew Enquiry\nFollow-up\nDemo\nInstallation\nService\nPayment Collection\nCourtesy Visit\nSales Promotion\nOthers",
+			fieldtype: "Link", // 2026-12-31: was a fixed list
+			options: "Manav Visit Reason", // 2026-12-31: the reason master
 		},
 	],
 };

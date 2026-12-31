@@ -10,6 +10,13 @@ const DOCTYPES: { name: string; sales: boolean }[] = [
 	{ name: "Manav Visit", sales: true },
 	{ name: "Manav Lead Source", sales: true },
 	{ name: "Manav Lead Stage", sales: true },
+	{ name: "Manav Lead Status", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Lead Location", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Lead Sector", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Company Type", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Business Size", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Visit Type", sales: true }, // 2026-12-31: dropdown master
+	{ name: "Manav Visit Reason", sales: true }, // 2026-12-31: dropdown master
 	{ name: "Manav Product", sales: true },
 	{ name: "Manav Product Type", sales: true },
 	{ name: "Draft PI", sales: true },

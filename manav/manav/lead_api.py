@@ -24,15 +24,14 @@ import frappe
 # Date helpers.
 from frappe.utils import add_months, getdate, today
 
-# The lead statuses shown on the dashboard, in order (same as the Haas LMS).
-STATUSES = ["Open", "Pending to Qualify", "Qualified", "Closed"]
+from manav.manav.lead_dropdowns import STATUS, get_rows, names_with  # 2026-12-31: the lead statuses are a master
 
 
 # Count of leads in each status that the logged-in user may see.
 @frappe.whitelist()
 def get_lead_counts():
 	# Start every status at zero.
-	counts = {s: 0 for s in STATUSES}
+	counts = {row.name: 0 for row in get_rows(STATUS)}  # 2026-12-31: statuses of the master
 	# frappe.get_list respects the user's permissions (a salesperson sees only their own leads).
 	# The status of each accessible lead is counted in Python - robust across Frappe versions.
 	for row in frappe.get_list(
@@ -41,7 +40,7 @@ def get_lead_counts():
 		if row.status in counts:
 			counts[row.status] += 1
 	# Also return the overall total.
-	counts["Total"] = sum(counts[s] for s in STATUSES)
+	counts["Total"] = sum(counts.values())  # 2026-12-31: all statuses of the master
 	return counts
 
 
@@ -72,7 +71,9 @@ def get_dashboard():
 	month_start = day.replace(day=1)
 
 	# --- Leads: status counts, source chart, conversion, leads this month ---
-	status_counts = {s: 0 for s in STATUSES}
+	statuses = get_rows(STATUS)  # 2026-12-31: statuses of the master, in order, with their colour
+	closed = names_with(STATUS, "is_closed")  # 2026-12-31: statuses that end a lead
+	status_counts = {row.name: 0 for row in statuses}  # 2026-12-31: was a fixed list
 	source_counter = Counter()
 	converted = leads_month = 0
 	for lead in leads:
@@ -85,6 +86,7 @@ def get_dashboard():
 			converted += 1
 		if lead.lead_date and getdate(lead.lead_date) >= month_start:
 			leads_month += 1
+	qualified = sum(status_counts[s] for s in names_with(STATUS, "is_qualified"))  # 2026-12-31: by the Qualified tick
 	total_leads = len(leads)
 	status_counts["Total"] = total_leads
 
@@ -115,7 +117,7 @@ def get_dashboard():
 	top_engineers = engineer_counter.most_common(8)
 
 	# --- 2026-11-04: pipeline per stage, locations, the leads' own follow-ups ---
-	active = [lead for lead in leads if lead.status != "Closed"]
+	active = [lead for lead in leads if lead.status not in closed]  # 2026-12-31: by the Closed tick
 	stage_counter = Counter(lead.stage for lead in active if lead.stage)
 	location_counter = Counter(lead.location for lead in leads if lead.location)
 	lead_overdue = lead_today = 0
@@ -142,13 +144,15 @@ def get_dashboard():
 		"pipeline": [{"stage": s, "count": stage_counter.get(s, 0)} for s in stages],
 		"by_location": [{"label": loc, "count": n} for loc, n in location_counter.most_common()],
 		"status_counts": status_counts,
+		"statuses": statuses,  # 2026-12-31: colours for the dashboard
+		"closed_statuses": closed,  # 2026-12-31: for the pipeline's link to the lead list
 		"conversion": {
 			"leads": total_leads,
 			"leads_month": leads_month,
-			"qualified": status_counts["Qualified"],
+			"qualified": qualified,  # 2026-12-31: by the Qualified tick
 			"converted": converted,
 			"pct": round(converted / total_leads * 100, 1) if total_leads else 0,
-			"qualified_pct": round(status_counts["Qualified"] / total_leads * 100) if total_leads else 0,
+			"qualified_pct": round(qualified / total_leads * 100) if total_leads else 0,  # 2026-12-31: same
 		},
 		"visits": {
 			"today": visits_today,
@@ -157,7 +161,7 @@ def get_dashboard():
 			"overdue_followups": overdue,
 		},
 		"charts": {
-			"by_status": {"labels": STATUSES, "values": [status_counts[s] for s in STATUSES]},
+			"by_status": {"labels": [s.name for s in statuses], "values": [status_counts[s.name] for s in statuses]},  # 2026-12-31: master
 			"by_source": {"labels": [s for s, _n in top_sources], "values": [n for _s, n in top_sources]},
 			"visits_per_month": {
 				"labels": [_month_label(m) for m in months],

@@ -18,6 +18,8 @@
 # Frappe framework.
 import frappe
 
+from manav.manav.lead_dropdowns import setup_dropdown_masters  # 2026-12-31: Status, Location, Sector etc.
+
 # The Source dropdown of the LMS Lead Entry Form.
 LEAD_SOURCES = [
 	"Direct Customer Call",
@@ -59,6 +61,7 @@ def setup_lead_masters():
 	_seed("Manav Lead Source", "source_name", LEAD_SOURCES)
 	_seed("Manav Product Type", "type_name", PRODUCT_TYPES)
 	_seed_stages()
+	setup_dropdown_masters()  # 2026-12-31: the dropdowns that were fixed lists until now
 
 
 # Insert each value as a record of `doctype` (named by `field`) when it is not there yet.

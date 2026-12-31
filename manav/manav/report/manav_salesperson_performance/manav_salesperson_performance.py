@@ -10,6 +10,9 @@ from collections import defaultdict
 
 # Frappe framework.
 import frappe
+
+from manav.manav.lead_dropdowns import STATUS, names_with  # 2026-12-31: the lead statuses are a master
+
 # Translation function for messages shown to the user.
 from frappe import _
 # To decimal number.
@@ -53,6 +56,7 @@ def get_data(filters):
 		if v.checkin_date:
 			bucket["days"].add(str(v.checkin_date))
 
+	qualified = names_with(STATUS, "is_qualified")  # 2026-12-31: statuses with Qualified ticked
 	# Leads created in the range.
 	lead_filters = {}
 	if date_range:
@@ -62,7 +66,7 @@ def get_data(filters):
 	):
 		bucket = agg[lead.sale_engineer or unknown]
 		bucket["leads"] += 1
-		if lead.status == "Qualified":
+		if lead.status in qualified:  # 2026-12-31: by the master's tick
 			bucket["qualified"] += 1
 		# A lead that became a Quotation is counted as converted.
 		if lead.quotation:

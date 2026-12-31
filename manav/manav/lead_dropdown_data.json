@@ -1,0 +1,117 @@
+{
+ "about": "2026-12-31: starting values of the Lead Management dropdown masters, read by lead_dropdowns.py. Used once, when a master is still empty; afterwards the masters on the site are the only source.",
+ "colours": {
+  "blue": "#1d89e2",
+  "green": "#1b9e5a",
+  "orange": "#f08c00",
+  "purple": "#6a3fc4",
+  "pink": "#b23a62",
+  "cyan": "#137373",
+  "yellow": "#8a6d00",
+  "red": "#e03131",
+  "gray": "#5f6368"
+ },
+ "dropdowns": {
+  "Manav Lead Status": {
+   "name_field": "status_name",
+   "used_in": [["Manav Lead", "status"], ["Manav Visit", "lead_status"]],
+   "rows": [
+    {"name": "Open", "list_color": "blue", "is_default": 1},
+    {"name": "Pending to Qualify", "list_color": "orange"},
+    {"name": "Qualified", "list_color": "green", "is_qualified": 1},
+    {"name": "Closed", "list_color": "gray", "is_closed": 1}
+   ]
+  },
+  "Manav Lead Location": {
+   "name_field": "location_name",
+   "used_in": [["Manav Lead", "location"], ["Manav Visit", "location"]],
+   "rows": [
+    {"name": "BANGALORE", "is_default": 1, "branch": "Manav Marketing - Bangalore"},
+    {"name": "FTWZ", "branch": "Manav Marketing - FTWZ"},
+    {"name": "CHENNAI", "branch": "Manav Marketing - Chennai"},
+    {"name": "COIMBATORE", "branch": "Manav Marketing - Coimbatore"}
+   ]
+  },
+  "Manav Lead Sector": {
+   "name_field": "sector_name",
+   "used_in": [["Manav Lead", "sector"]],
+   "rows": [
+    {"name": "Aerospace/defense"},
+    {"name": "After Market Transportation"},
+    {"name": "Transportation"},
+    {"name": "Education"},
+    {"name": "Electrical Component"},
+    {"name": "Energy"},
+    {"name": "General Job Shop"},
+    {"name": "Firearms"},
+    {"name": "Heavy Industries"},
+    {"name": "Hobby/Craft"},
+    {"name": "Machinery"},
+    {"name": "Medical/Dental"},
+    {"name": "Mold and Die"},
+    {"name": "Precision Mechanics"}
+   ]
+  },
+  "Manav Company Type": {
+   "name_field": "company_type_name",
+   "used_in": [["Manav Lead", "type_of_company"]],
+   "rows": [
+    {"name": "Original Equipment Manufacturer"},
+    {"name": "Contract/Job Shop"},
+    {"name": "Education"},
+    {"name": "Tier 1 Supplier"},
+    {"name": "Tier 2 / Tier 3 Supplier"},
+    {"name": "Tool Room"},
+    {"name": "Die and Mould Maker"},
+    {"name": "Government / PSU"},
+    {"name": "Defence"},
+    {"name": "R&D / Testing Lab"},
+    {"name": "Maintenance and Repair (MRO)"},
+    {"name": "In-house Manufacturing"},
+    {"name": "Trader / Dealer"},
+    {"name": "Startup"},
+    {"name": "Others"}
+   ]
+  },
+  "Manav Business Size": {
+   "name_field": "size_name",
+   "used_in": [["Manav Lead", "business_size"]],
+   "rows": [
+    {"name": "000"},
+    {"name": "0-10 Employees"},
+    {"name": "11-50 Employees"},
+    {"name": "51-100 Employees"},
+    {"name": "101-250 Employees"},
+    {"name": "250+ Employees"},
+    {"name": "State Owned"}
+   ]
+  },
+  "Manav Visit Type": {
+   "name_field": "visit_type_name",
+   "used_in": [["Manav Visit", "visit_type"]],
+   "rows": [
+    {"name": "Field Visit", "list_color": "green", "icon": "🚗", "is_default": 1},
+    {"name": "Phone Call", "list_color": "blue", "icon": "📞"},
+    {"name": "Video Call", "list_color": "purple", "icon": "🎥"},
+    {"name": "Customer at Our Office", "list_color": "orange", "icon": "🏢"},
+    {"name": "Email", "list_color": "gray", "icon": "✉️"},
+    {"name": "WhatsApp", "list_color": "green", "icon": "💬"}
+   ]
+  },
+  "Manav Visit Reason": {
+   "name_field": "reason_name",
+   "used_in": [["Manav Visit", "visit_purpose"]],
+   "rows": [
+    {"name": "New Enquiry", "list_color": "blue"},
+    {"name": "Follow-up", "list_color": "orange", "is_default": 1},
+    {"name": "Demo", "list_color": "purple"},
+    {"name": "Installation", "list_color": "green"},
+    {"name": "Service", "list_color": "cyan"},
+    {"name": "Payment Collection", "list_color": "green"},
+    {"name": "Courtesy Visit", "list_color": "pink"},
+    {"name": "Sales Promotion", "list_color": "yellow"},
+    {"name": "Others", "list_color": "gray"}
+   ]
+  }
+ }
+}

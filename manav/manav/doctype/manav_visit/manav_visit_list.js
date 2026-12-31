@@ -16,28 +16,10 @@
 //         1-2 orange, 3-4 blue, 5+ green) and Reason of Visit a badge with one colour per reason.
 // Reason: The user asked to highlight the visit number and the reason of visit in the visit list.
 
-// 2026-11-12: [background, text, icon] per Visit Type (visit_type options), shown as a badge too.
-const MANAV_VISIT_TYPE_STYLE = {
-	"Field Visit": ["#D9F5E3", "#16804A", "🚗"],
-	"Phone Call": ["#DCEBFF", "#1D5FBF", "📞"],
-	"Video Call": ["#EDE4FF", "#6A3FC4", "🎥"],
-	"Customer at Our Office": ["#FFF0D9", "#B9640A", "🏢"],
-	Email: ["#ECEEF1", "#4B5563", "✉️"],
-	WhatsApp: ["#DCF8E8", "#128C4A", "💬"],
-};
-
-// [background, text] per Reason of Visit (visit_purpose options).
-const MANAV_VISIT_REASON_COLOURS = {
-	"New Enquiry": ["#DCEBFF", "#1D5FBF"],
-	"Follow-up": ["#FFF0D9", "#B9640A"],
-	Demo: ["#EDE4FF", "#6A3FC4"],
-	Installation: ["#D9F5E3", "#16804A"],
-	Service: ["#D8F3F3", "#137373"],
-	"Payment Collection": ["#E2F6D5", "#3F7F12"],
-	"Courtesy Visit": ["#FFE4EC", "#B23A62"],
-	"Sales Promotion": ["#FFF6C9", "#8A6D00"],
-	Others: ["#ECEEF1", "#4B5563"],
-};
+// 2026-12-31: the colours and icons of Visit Type and Reason of Visit are in their masters now
+// (Manav Visit Type, Manav Visit Reason), read by public/js/manav_lead_dropdowns.js.
+// 2026-12-31: the shared dropdown functions (Frappe puts the file's content here)
+{% include "manav/public/js/manav_lead_dropdowns.js" %}
 
 // [background, text] for a visit number.
 function manav_visit_no_colours(n) {
@@ -53,6 +35,10 @@ function manav_badge(text, [bg, fg], min_width) {
 
 frappe.listview_settings["Manav Visit"] = {
 	add_fields: ["stage", "visit_no", "visit_purpose", "visit_type"],
+	// 2026-12-31: load the colours of the masters, then draw the list with them
+	onload(listview) {
+		manav.lead_dropdowns.colour_list(listview); // 2026-12-31: public/js/manav_lead_dropdowns.js
+	},
 	get_indicator(doc) {
 		return doc.stage ? [__(doc.stage), "blue", `stage,=,${doc.stage}`] : [__("No stage"), "gray", "stage,is,not set"];
 	},
@@ -63,14 +49,10 @@ frappe.listview_settings["Manav Visit"] = {
 			return manav_badge(n ? __("Visit {0}", [n]) : "-", manav_visit_no_colours(n), 70);
 		},
 		visit_type(value) {
-			if (!value) return "";
-			const [bg, fg, icon] = MANAV_VISIT_TYPE_STYLE[value] || ["#ECEEF1", "#4B5563", ""];
-			return manav_badge(`${icon} ${frappe.utils.escape_html(__(value))}`.trim(), [bg, fg]);
+			return manav.lead_dropdowns.badge("Manav Visit Type", value); // 2026-12-31: colour and icon of the master
 		},
 		visit_purpose(value) {
-			if (!value) return "";
-			const colours = MANAV_VISIT_REASON_COLOURS[value] || MANAV_VISIT_REASON_COLOURS.Others;
-			return manav_badge(frappe.utils.escape_html(__(value)), colours);
+			return manav.lead_dropdowns.badge("Manav Visit Reason", value); // 2026-12-31: colour of the master
 		},
 	},
 };

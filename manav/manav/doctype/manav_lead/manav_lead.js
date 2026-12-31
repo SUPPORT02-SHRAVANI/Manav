@@ -94,8 +94,12 @@ const CARD_TO_NOTES = {
 // Longest side of the uploaded photo, in pixels: enough for small print, keeps the upload small.
 const CARD_MAX_SIDE = 1600;
 
+// 2026-12-31: the shared dropdown functions (Frappe puts the file's content here)
+{% include "manav/public/js/manav_lead_dropdowns.js" %}
+
 frappe.ui.form.on("Manav Lead", {
 	onload(frm) {
+		manav.lead_dropdowns.setup_form(frm); // 2026-12-31: dropdown order, default Status and Location
 		// A new lead gets the Currency field's own default (USD). Frappe put the site's global
 		// "currency" default (INR) there first; only that value is replaced, so a currency the lead
 		// came with otherwise (e.g. a duplicated lead in EUR) is kept. The user can still pick INR.

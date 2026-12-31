@@ -56,11 +56,17 @@ from frappe.utils import (
 	today,
 )
 
+from manav.manav.lead_dropdowns import fill_defaults  # 2026-12-31: default values of the dropdown masters
+
 # A visit still in draft this many hours after it was made is submitted by auto_submit_old_drafts.
 AUTO_SUBMIT_AFTER_HOURS = 5
 
 # Controller of Manav Visit.
 class ManavVisit(Document):
+	# 2026-12-31: empty Visit Type / Reason of Visit get the default of their master.
+	def before_validate(self):
+		fill_defaults(self)  # 2026-12-31: lead_dropdowns.py
+
 	# Runs once, when the visit is first saved: who made it and when.
 	# 2026-11-03: no check-in any more (no GPS, customer location, distance or DIGIPIN; the user asked
 	# to remove the whole check-in / check-out system). checkin_date is the visit's date ("Visit Date").

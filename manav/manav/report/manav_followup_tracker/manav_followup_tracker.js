@@ -8,8 +8,8 @@ frappe.query_reports["Manav Followup Tracker"] = {
 		{
 			fieldname: "location",
 			label: __("Location"),
-			fieldtype: "Select",
-			options: "\nBANGALORE\nFTWZ\nCHENNAI\nCOIMBATORE",
+			fieldtype: "Link", // 2026-12-31: was a fixed list
+			options: "Manav Lead Location", // 2026-12-31: the location master
 		},
 		{ fieldname: "overdue_only", label: __("Overdue only"), fieldtype: "Check" },
 	],

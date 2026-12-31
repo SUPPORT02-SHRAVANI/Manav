@@ -54,6 +54,13 @@ test.afterAll(async ({ browser }) => cleanup(browser));
 const MASTERS: [string, Record<string, string>][] = [
 	["Manav Lead Source", { source_name: `${RUN_ID} Source` }],
 	["Manav Lead Stage", { stage_name: `${RUN_ID} Stage` }],
+	["Manav Lead Status", { status_name: `${RUN_ID} Lead Status` }], // 2026-12-31: dropdown master
+	["Manav Lead Location", { location_name: `${RUN_ID} Lead Location` }], // 2026-12-31: dropdown master
+	["Manav Lead Sector", { sector_name: `${RUN_ID} Lead Sector` }], // 2026-12-31: dropdown master
+	["Manav Company Type", { company_type_name: `${RUN_ID} Company Type` }], // 2026-12-31: dropdown master
+	["Manav Business Size", { size_name: `${RUN_ID} Business Size` }], // 2026-12-31: dropdown master
+	["Manav Visit Type", { visit_type_name: `${RUN_ID} Visit Type` }], // 2026-12-31: dropdown master
+	["Manav Visit Reason", { reason_name: `${RUN_ID} Visit Reason` }], // 2026-12-31: dropdown master
 	["Manav Product Type", { type_name: `${RUN_ID} Type` }],
 	["Region Zone", { zone_code: `${RUN_ID}-Z`, zone_name: `${RUN_ID} Zone` }],
 ];

@@ -43,9 +43,6 @@ frappe.pages["manav-lead-dashboard"].on_page_load = function (wrapper) {
 		`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 	const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
 	const fmt = (n) => (n || 0).toLocaleString("en-IN");
-	// Same status colours as the Manav Lead list and the Leads page.
-	// Closed is a dark neutral gray, so it stays apart from Qualified's green also for colour-blind readers.
-	const STATUS_COLOURS = { Open: "#2a78d6", "Pending to Qualify": "#eda100", Qualified: "#1baf7a", Closed: "#5f6368" };
 	// "05 Quote Followup" -> "Quote Followup" (stages from before the numbers were removed)
 	const stage_label = (s) => String(s || "").replace(/^\d+\s+/, "");
 
@@ -216,6 +213,10 @@ frappe.pages["manav-lead-dashboard"].on_page_load = function (wrapper) {
 	function render(d) {
 		const c = d.conversion;
 		const total = d.status_counts.Total || 0;
+		// 2026-12-31: colour of a status, from the master Manav Lead Status (gray when unknown)
+		const status_colour = (name) => ((d.statuses || []).find((s) => s.name === name) || {}).hex || "#8d969e"; // 2026-12-31
+		const closed = d.closed_statuses || []; // 2026-12-31: statuses with Closed ticked in the master
+		const not_closed = closed.length ? { status: ["not in", closed] } : {}; // 2026-12-31: filter of the active leads
 		$root.empty();
 
 		// --- greeting + follow-ups needing action ---
@@ -260,7 +261,7 @@ frappe.pages["manav-lead-dashboard"].on_page_load = function (wrapper) {
 		const $r1 = $('<div class="mld-row r21"></div>').appendTo($root);
 		const pipe = (d.pipeline || []).map((p) => ({
 			label: stage_label(p.stage), count: p.count,
-			go: () => openList("Manav Lead", { stage: p.stage, status: ["!=", "Closed"] }),
+			go: () => openList("Manav Lead", { stage: p.stage, ...not_closed }), // 2026-12-31: by the Closed tick
 		}));
 		const $pipe = panel("", __("Pipeline by Stage"), __("active leads"), { label: __("Leads page"), go: () => frappe.set_route("manav-leads-board") }).appendTo($r1);
 		$pipe.find(".body").html(bars(pipe));
@@ -269,13 +270,13 @@ frappe.pages["manav-lead-dashboard"].on_page_load = function (wrapper) {
 		const $status = panel("", __("Leads by Status"), __("{0} total", [fmt(total)])).appendTo($r1);
 		const st = d.charts.by_status;
 		const split = st.labels
-			.map((s, i) => (st.values[i] ? `<i style="flex:${st.values[i]};background:${STATUS_COLOURS[s] || "#8d969e"}" title="${esc(__(s))}: ${st.values[i]}"></i>` : ""))
+			.map((s, i) => (st.values[i] ? `<i style="flex:${st.values[i]};background:${status_colour(s)}" title="${esc(__(s))}: ${st.values[i]}"></i>` : ""))
 			.join("");
 		$status.find(".body").html(`
 			<div class="mld-split">${split}</div>
 			<div class="mld-legend">${st.labels
 				.map((s, i) => `<div class="mld-leg" data-s="${esc(s)}">
-					<span class="dot" style="background:${STATUS_COLOURS[s] || "#8d969e"}"></span>
+					<span class="dot" style="background:${status_colour(s)}"></span>
 					<span class="nm">${esc(__(s))}</span><span class="n">${fmt(st.values[i])}</span>
 					<span class="p">${total ? Math.round((st.values[i] / total) * 100) : 0}%</span></div>`)
 				.join("")}</div>`);
