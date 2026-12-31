@@ -24,6 +24,19 @@ Changes to the Manav app, newest first.
 - Pending: `bench migrate` fills the empty masters with the old options and with values already used
   on leads and visits. After it, open an old lead and an old visit and save a new one of each.
 
+**Jagdeep EDM catalog import added to GitHub.**
+
+- Summary: `import_jagdeep_edm_catalog` loads the 15 machines of the Manav EDM catalog (MS, MK and DE
+  series) into Item and Quotation Item Master for Jagdeep (Quotation Type 7), with their
+  specifications, HSN 84563000 and rate 0 (the catalog has no prices). Codes already there are
+  skipped. It runs only by command, never by itself on a deploy or migrate. Written 2026-11-14.
+- Reason: The user asked for the catalog import on GitHub.
+- Files: `manav/manav/catalog_import.py`, `manav/manav/catalog_data/jagdeep_edm_catalog.json`.
+- Testing: The script's item list was made locally without a site: 15 different item codes, and every
+  specification row has one value, or one per model. The import itself was not run for this push.
+- Pending: On each site: `bench --site <site> execute
+  manav.manav.catalog_import.import_jagdeep_edm_catalog`, then enter the prices.
+
 **Item form: "Sub-Items from Image" button.**
 
 - Summary: Reads a picture of an options / accessories price list (code, description, qty, price),

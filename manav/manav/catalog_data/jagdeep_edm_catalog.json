@@ -1,0 +1,92 @@
+{
+ "source": "Manav EDM series catalog.pdf (MS, MK and DE series), typed out 2026-11-14",
+ "series": [
+  {
+   "series": "MS Series",
+   "machine_type": "Wirecut EDM Machine (Servo Motor)",
+   "features": [
+    "Reusable Wirecut EDM Machine",
+    "\"Pin\" Type Bed, \"C\" Type Integral Column",
+    "Precision Machining",
+    "Better Rigidity for Carriage Structure",
+    "Machining taper: 0° - 12°"
+   ],
+   "models": ["MS 400", "MS 500", "MS 600", "MS 700"],
+   "specifications": [
+    {"label": "Table size", "values": ["620 × 480 mm", "850 × 540 mm", "1020 × 640 mm", "1180 × 750 mm"]},
+    {"label": "X and Y axis stroke of worktable", "values": ["320 × 400 mm", "400 × 500 mm", "500 × 630 mm", "630 × 800 mm"]},
+    {"label": "Max. linear cutting thickness", "values": ["300 mm", "300 mm", "350 mm", "350 mm"]},
+    {"label": "Max. bearing capacity", "values": ["300 kg", "500 kg", "800 kg", "1200 kg"]},
+    {"label": "X, Y min. instruction unit", "values": ["0.001 mm"]},
+    {"label": "Vertical stroke of Z-axis ram", "values": ["250 mm", "250 mm", "300 mm", "300 mm"]},
+    {"label": "Max. cutting taper", "values": ["±6° / 80 mm"]},
+    {"label": "U, V minimum command unit", "values": ["0.001 mm"]},
+    {"label": "Control mode", "values": ["XY axis AC servo, UV axis three-phase six beat (hybrid motor optional) / XYUV full step"]},
+    {"label": "Z transmission", "values": ["AC deceleration electric lifting"]},
+    {"label": "Simultaneously controlled axes", "values": ["4 (X, Y, U, V)"]},
+    {"label": "Max. stroke of wire drum", "values": ["200 mm"]},
+    {"label": "Electrode wire diameter range", "values": ["φ0.15 ~ φ0.20 mm (Std: φ0.18 mm)"]},
+    {"label": "Wire speed", "values": ["1 ~ 11.4 m/s (variable frequency adjustable)"]},
+    {"label": "Machining accuracy", "values": ["≤ 0.01 mm"]},
+    {"label": "Max. cutting efficiency", "values": ["≥ 120 mm²/min"]},
+    {"label": "Optimum surface roughness", "values": ["Ra ≤ 1.0 µm (cut one and repair two)"]},
+    {"label": "Tank volume", "values": ["90 L"]},
+    {"label": "Working fluid filtering mode", "values": ["Paper core fine filtration"]},
+    {"label": "Power supply", "values": ["3Φ / 380 V / 50 Hz"]},
+    {"label": "Control system", "values": ["X8, AutoCut, WinCut, HL, HF"]},
+    {"label": "Power", "values": ["2.3 / 6 kW"]},
+    {"label": "Max. processing current", "values": ["6 A"]},
+    {"label": "Weight", "values": ["About 1500 kg", "About 1800 kg", "About 2200 kg", "About 2800 kg"]},
+    {"label": "Machine tool size (L × W × H)", "values": ["1700 × 1300 × 2160 mm", "1960 × 1620 × 2160 mm", "2120 × 1760 × 2250 mm", "2410 × 2600 × 2250 mm"]},
+    {"label": "Packing box size (L × W × H)", "values": ["2010 × 1400 × 2300 mm", "2220 × 1800 × 2300 mm", "2350 × 2000 × 2400 mm", "2800 × 2100 × 2400 mm"]},
+    {"label": "Noise of machine tool", "values": ["≤ 70 dB"]}
+   ]
+  },
+  {
+   "series": "MK Series",
+   "machine_type": "Wirecut EDM Machine (Stepper Motor)",
+   "features": [
+    "Affordable Compact Footprint",
+    "Precision Machining",
+    "Low Maintenance"
+   ],
+   "models": ["MK 7720", "MK 7735", "MK 7740", "MK 7740F", "MK 7750", "MK 7750F"],
+   "specifications": [
+    {"label": "Table size", "values": ["700 × 440 mm", "710 × 470 mm", "810 × 570 mm", "1000 × 540 mm", "1000 × 650 mm", "1140 × 650 mm"]},
+    {"label": "Worktable stroke", "values": ["200 × 250 mm", "350 × 450 mm", "450 × 550 mm", "400 × 680 mm", "500 × 630 mm", "500 × 800 mm"]},
+    {"label": "Max. processing thickness", "values": ["300 mm", "400 mm", "400 mm", "400 / 600 mm", "600 mm", "500 / 600 mm"]},
+    {"label": "Machining taper", "values": ["6°, 15°, 30° / 80 mm"]},
+    {"label": "Max. cutting speed", "values": ["≥ 150 mm²/min"]},
+    {"label": "Optimum machined surface roughness", "values": ["≤ 2.5 µm"]},
+    {"label": "Diameter of electrode wire", "values": ["0.10 ~ 0.20 mm"]},
+    {"label": "Fixed speed of electrode wire", "values": ["11.5 m/s"]},
+    {"label": "Processing accuracy", "values": ["0.015 mm"]},
+    {"label": "Power supply", "values": ["3Φ / 380 V / 50 Hz"]},
+    {"label": "Max. workpiece weight", "values": ["150 kg", "300 kg", "450 kg", "500 kg", "700 kg", "1000 kg"]},
+    {"label": "Main engine weight", "values": ["700 kg", "1300 kg", "1600 kg", "2000 kg", "2400 kg", "2600 kg"]},
+    {"label": "Dimensions", "values": ["1100 × 800 × 1400 mm", "1240 × 1170 × 1400 mm", "1600 × 1240 × 1400 mm", "1700 × 1600 × 1600 mm", "1720 × 1680 × 1700 mm", "2000 × 1900 × 1700 mm"]},
+    {"label": "Box size", "values": ["1200 × 1000 × 1500 mm", "1700 × 1370 × 1700 mm", "2000 × 1800 × 1900 mm", "2000 × 1800 × 1900 mm", "2000 × 1900 × 2100 mm", "2000 × 1900 × 2100 mm"]}
+   ]
+  },
+  {
+   "series": "DE Series",
+   "machine_type": "Drill EDM Machine (Compact)",
+   "features": [],
+   "models": ["DE 703", "DE 704", "DE 705", "DE 706", "DE 708"],
+   "specifications": [
+    {"label": "Working table size", "values": ["360 × 480 mm", "540 × 780 mm", "650 × 1000 mm", "750 × 1100 mm", "980 × 1350 mm"]},
+    {"label": "Stroke X / Y", "values": ["350 × 450 mm", "400 × 500 mm", "500 × 630 mm", "630 × 800 mm", "800 × 1000 mm"]},
+    {"label": "Electrode diameter", "values": ["Φ0.2 – Φ3.0 mm"]},
+    {"label": "Working stroke Z axis", "values": ["300 mm", "300 mm", "400 mm", "500 mm", "500 mm"]},
+    {"label": "Spindle stroke W axis", "values": ["300 mm", "400 mm", "500 mm", "500 mm", "500 mm"]},
+    {"label": "Power", "values": ["Single phase 220 V / 3 phase 220, 230, 380, 415 V / 50, 60 Hz"]},
+    {"label": "Distance between working table & guider", "values": ["300 mm", "350 mm", "400 mm", "500 mm", "500 mm"]},
+    {"label": "Max. working current", "values": ["30 A"]},
+    {"label": "Capacity of working fluid", "values": ["25 L"]},
+    {"label": "Max. pressure of working fluid", "values": ["7 MPa"]},
+    {"label": "Dimension (L × W × H)", "values": ["1150 × 1100 × 1700 mm", "1600 × 1300 × 1800 mm", "1800 × 1500 × 1900 mm", "2100 × 1700 × 2000 mm", "2400 × 1900 × 2000 mm"]},
+    {"label": "Weight", "values": ["600 kg", "1100 kg", "1600 kg", "2200 kg", "2800 kg"]}
+   ]
+  }
+ ]
+}
