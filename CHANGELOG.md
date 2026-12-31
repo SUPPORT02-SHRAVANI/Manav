@@ -24,6 +24,76 @@ Changes to the Manav app, newest first.
 - Pending: `bench migrate` fills the empty masters with the old options and with values already used
   on leads and visits. After it, open an old lead and an old visit and save a new one of each.
 
+**Item form: "Sub-Items from Image" button.**
+
+- Summary: Reads a picture of an options / accessories price list (code, description, qty, price),
+  offline on the server by default or with AI (OpenAI, paid), and shows the rows in a table to
+  correct before they are added as sub-items. Codes that are not Items yet can be created, in the
+  Item Group Options by default. On a new, unsaved item the rows are kept in the page and added right
+  after saving. Rows without a price are named in red. All rows are added or none.
+- Reason: The user asked for a button to give the sub-items from an image when adding a new item.
+- Files: `manav/manav/sub_item_image.py` (new), `manav/public/js/sub_items_from_image.js` (new),
+  `manav/manav/item_image_reader.py` (the AI call takes other questions too), `manav/hooks.py`.
+- Testing: Run here with RapidOCR on the user's CL-1 screenshot (14 of 14 rows; 13 prices right, one
+  under a screen watermark not read) and on three drawn price lists; add_sub_items against a mocked
+  frappe; the form script in jsdom with mocked dialogs. The AI reader and the site were not tested.
+- Pending: Try it on the site. The offline reader's packages (rapidocr, onnxruntime) are in
+  pyproject.toml since 2026-12-12, which has to be deployed together with this.
+
+**Quotation, Draft PI and Final PI prints: "INR" instead of "Rs.", with commas.**
+
+- Summary: Rupee amounts and the Price heading print "INR" (was "Rs.", and "RS" on Jagdeep), and the
+  amounts have commas in the Indian way, "INR 1,76,200.00". US$ amounts are unchanged. The
+  Appointment Letter and the SRTN Service PI still print "Rs.".
+- Reason: The user asked for INR instead of Rs., and for commas in the INR prices.
+- Files: `manav/templates/print_formats/` manav_quotation_data.html, manav_modern_quotation.html,
+  manav_modern_quotation_cif.html, manav_modern_quotation_body.html, manav_proforma_invoice.html,
+  manav_quotation_pi_totals.html.
+- Testing: The files parse with Jinja2; the label was evaluated for INR, USD, EUR and Jagdeep (RS),
+  and the amounts with Frappe's own fmt_money for INR and USD. Not checked on the site or in a PDF.
+- Pending: Print an INR and a Jagdeep quotation on the site.
+
+**Machine Sub-Items page: "+ Add Sub-Item"; adding a sub-item works on Frappe 16.**
+
+- Summary: The chosen machine has a "+ Add Sub-Item" button (for users who may create sub-items). Its
+  dialog takes the sub-item, type (those in use, or a new one), qty, rate for this machine and
+  description; it stays open for the next one until "Done". The table and counts follow.
+  `add_sub_item` read the last Sr No with "max(sr_no)" as text, which Frappe 16 refuses; it now
+  sorts instead. The Item form's "+ Add Sub-Item" uses the same function.
+- Reason: The user asked to give the sub-items directly on this page.
+- Files: `manav/manav/page/machine_sub_items/machine_sub_items.js`, `manav/manav/item_tree.py`.
+- Testing: The page was run in jsdom with mocked server answers and a mocked dialog, and
+  add_sub_item against a mocked frappe; not run on the site. The refusal of "max(sr_no)" was read
+  in Frappe's code (database/query.py, _validate_select_field), not seen on the site.
+- Pending: Add a sub-item on the site from this page and from the Item form.
+
+**Quotation Sub Item Master: Main Item Name.**
+
+- Summary: A read-only field "Main Item Name" under Main Item Code shows the Item's name, at once
+  when a code is picked. It is a virtual field: nothing is stored, so all existing records show it
+  too. Empty when the code is not an Item. It cannot be a list column or filter.
+- Reason: The user asked for the main item's name on the form.
+- Files: `manav/manav/doctype/quotation_sub_item_master/` (json, py, js).
+- Testing: The JSON and Python parse and `node --check` passes. The form code was run in Node with
+  mocked answers: name filled, emptied for an unknown or cleared code, and a late answer for an
+  earlier code ignored. The server part was not run.
+- Pending: `bench migrate`, then check the form on the site.
+
+**Quotation Sub Item Master: dropdowns on Main Item Code, Sub Item Code, Sub Item Type and UOM.**
+
+- Summary: A click on the field opens a list that narrows while typing. The codes list the Items
+  (code and name, disabled ones left out), the type lists the types already used on sub-items, and
+  UOM lists ERPNext's units. A value that is not in the list can still be typed. The fields stay
+  Data in the doctype: some old rows have a machine code that is not an Item, which a Link would
+  refuse to save, and the list view keeps its "contains" search. No migrate is needed.
+- Reason: The user asked for dropdowns for some fields of this form.
+- Files: `manav/manav/doctype/quotation_sub_item_master/quotation_sub_item_master.js` (new).
+- Testing: `node --check` passes. Run in jsdom with Frappe's awesomplete.js and mocked server
+  answers: all four lists open on focus, a picked value reaches the document, a typed type that is
+  not in the list is kept, a second refresh adds no second list, names are HTML-escaped. Not run on
+  the site.
+- Pending: Try the form on the site.
+
 **Classic print: the Ex-Works price line is just above the CIF / port line.**
 
 - Summary: With CIF charges, "Prices : Ex-Works, ...  US$ <amount>" is printed after the machine's
@@ -48,6 +118,286 @@ Changes to the Manav app, newest first.
   for two machines, with and without the HSN column: CIF, IGST only, no charges, Jagdeep. The line
   order was right in all eight. Not checked on the site or in a PDF.
 - Pending: Check both formats on the site with a CIF quotation.
+
+## 2026-12-12
+
+**Image to Item: Model name is a dropdown of the models found in the picture.**
+
+- Summary: As soon as the picture is uploaded, the dialog reads its header on the server (offline,
+  free) and offers the models in Model name. The field is an Autocomplete, so a name can still be
+  typed. Two header lines give every series with every size, in the order of the picture: JVTC
+  1000, JVTM 1000, JVTC 1200, and so on. The model matching the form's item code is selected
+  ("MS-600" selects "MS 600"); otherwise the first model is. The header line(s) are now read again
+  from a strip enlarged 2x. On the JVTC/JVTM sheet that read JVTC correctly in all 5 places
+  (before: "JTC" / "JNTC") and JVTM in 4 of 5. Each sub-column then takes the spelling read most
+  often. The OCR result is cached for 30 minutes per picture, so the read after the detection does
+  not run OCR again. The "model not found" message lists the same names.
+- Reason: The user asked for a dropdown of the models detected in the picture.
+- Files: `manav/manav/spec_ocr.py` (detect_models, models_in, header_lines, reread_header, run_ocr,
+  OCR cache), `manav/manav/item_image_reader.py` (detect_image_models, check_access),
+  `manav/public/js/image_to_item.js` (detect_models, Autocomplete with ignore_validation, because
+  Frappe's Autocomplete clears a typed value that is not in its list; checked in autocomplete.js).
+- Testing: Run here with RapidOCR 3.10.1:
+  - jvt.png gave the 10 models JVTC/JVTM 1000 - 2000, all spelled right; sheet.png gave MS 400 -
+    MS 700. Detection took about 4 - 5 s, with two OCR passes and the first one loading the engine.
+    The following read came from the cache in 0.00 s.
+  - All earlier results were unchanged: the JVTC/JVTM column values; 1800, 1700 and XYZ "not
+    found"; the MS 400 sheet (diff).
+
+  Dialog flow under a Node mock:
+  - empty item: first model selected, with the list and a description;
+  - item MS-600: MS 600 selected;
+  - a typed name was kept;
+  - the same picture again: no second call;
+  - no models: the "one machine" note;
+  - server error: shown in the description.
+
+  `py_compile` and `node --check` pass. Nothing was run on the site.
+- Pending: Test on manav.local. Detection adds about 3 - 5 s after the upload. Only the first
+  header (or header pair) of a picture is used.
+
+**Image to Item: offline reader (own logic, no API) is the default.**
+
+- Summary: Image to Item now reads the picture on the server by default. RapidOCR finds the text and
+  where it sits, and new code rebuilds the table from those positions:
+  - the header row with the model names;
+  - the label column;
+  - labels and values wrapped over two lines;
+  - merged cells spanning several models;
+  - wrapped numbers such as "1700×1300×2" + "160 mm";
+  - text below the table, such as a watermark, is left out.
+
+  A sheet without model columns becomes "label : value" lines, with headings in bold. The offline
+  reader needs no API key or model check and costs nothing, and the picture never leaves the
+  server. If the model typed is not in the picture, it stops and lists the models it found,
+  instead of reading another column. The dialog has "Read with": Offline (default) or AI (OpenAI,
+  as before), for brochures the offline reader cannot handle.
+- Reason: The user asked to read the picture with our own logic instead of the API. RapidOCR,
+  onnxruntime and their model files were already in this bench's env.
+- Files: `manav/manav/spec_ocr.py` (new), `manav/manav/item_image_reader.py` (reader argument,
+  read_with_ai, read_image returns bytes), `manav/public/js/image_to_item.js` (Read with),
+  `pyproject.toml` (rapidocr, onnxruntime added to dependencies).
+- Testing: Run here on Windows with RapidOCR 3.10.1 in a scratch venv; the server has 3.10.0. On
+  the user's MS 400 - MS 700 sheet, OCR took 2.4 s:
+  - MS 400 gave 28 lines, every value matching the sheet. Merged cells were right for MS 400,
+    MS 500, MS 600 and MS 700. The only differences were lost spaces ("90L", "3#/380V/50Hz", "6A").
+  - An empty model name read MS 400; "ms-600" found MS 600.
+  - "MS 450" returned the message listing the 4 models.
+
+  End to end through read_item_image with frappe mocked: offline never called the AI or model
+  check, existing_items found MS-400, and the Quotation Item Master read worked. A made-up
+  one-machine layout gave headings and "label : value" lines. `py_compile` and `node --check`
+  pass. Nothing was run on the server.
+- Pending: Test on manav.local. The first offline read after a server start loads the OCR engine
+  and takes a few seconds longer. Sheets laid out differently (no grid, rotated, photographed at
+  an angle, or several tables on one page) are less reliable; use AI for those. Every line must
+  still be checked before saving.
+- Fix the same day: a label wrapped onto a second line that starts with a bracket was made a bold
+  heading line. "Working stroke Z axis" + "(mm)" gave "(mm)" in bold and "Working stroke Z axis :
+  400". Now a label-only line continues the label above unless it starts with a capital letter,
+  giving "Working stroke Z axis (mm) : 400" and "Capacity of working fluid (L) : 25". A label-only
+  line with space above it is now a heading. Before, it was dropped, together with value-only
+  lines such as the watermark. Tested with made-up boxes in the user's layout. The MS 400 - MS 700
+  sheet reads the same as before: diff of all 28 lines, no change.
+- Two header lines, added the same day. On the user's JVTC/JVTM sheet each model is a series
+  (JVTC | JVTM) on one header line plus a size (1000, 1200, ...) on the line below. Each size
+  spans a JVTC and a JVTM sub-column, and most values are shared by both. A model typed as
+  "JVTC 1000" (or "jvtc-1000") is now found:
+  - the size must match a header cell exactly;
+  - the series is matched loosely (difflib), because OCR read the small white-on-blue header as
+    "JTC" / "JNTC" and missed some JVTM cells. It needs 0.6 to identify the series line and 0.8
+    to pick a sub-column, because JVTC and JVTM are 0.75 alike;
+  - when the series cell was not read, the middle of the size cell is used.
+
+  A lone "." or "•" in a cell is written "-". The item code is the typed name in capitals. A first
+  attempt matched "JVTC" exactly and then "1000" loosely against "2000", which read the wrong
+  column; numbers are now always matched exactly.
+
+  Tested on the user's picture, a crop with the label column cut off: JVTC/JVTM 1000, 1200,
+  1500, 1600 and 2000 all gave the values of their column, checked against the picture. JVTC
+  1800, JVTC 1700 and XYZ 1000 gave "not found". The MS 400 sheet was unchanged (diff).
+  Pending: the "not found" message lists the series as OCR read them (JTC, JNTC, ...). A full
+  picture with the label column is needed to check the labels.
+
+**Image to Item from the Item list: finds the item that already exists; opens the full form.**
+
+- Summary: When the code read from the picture already belongs to an Item, a dialog names it. The
+  codes are compared without case, spaces, hyphens, dots, underscores and slashes, so "MS 400"
+  finds "MS-400". The user chooses **Fill MS-400** or **Create New Item**:
+  - Fill opens the existing item. If it already has Standard Accessories, the user picks Replace
+    or Add below. Its code and name are not changed.
+  - A new item now opens in the full Item form instead of ERPNext's Quick Entry popup, which
+    showed only Item Code, Name, Group and UOM, so the lines read were not visible.
+
+  Nothing is saved automatically.
+- Reason: The user read the MS 400 sheet from the Item list and got a new "MS 400" in Quick Entry,
+  although "MS-400" was already there (made by catalog_import.py).
+- Files: `manav/manav/item_image_reader.py` (find_existing_items, normalize_code),
+  `manav/public/js/image_to_item.js` (choose_existing_item, fill_pending_item, open_new_item).
+- Testing: `py_compile` and `node --check` pass. normalize_code turned MS-400, ms 400, MS.400 and
+  MS_400 into "ms400", and the SQL expression it is built into was printed and looked right. The
+  list flow was run under a Node mock of frappe:
+  - Existing item: the dialog offered "Fill MS-400" or "Create New Item". Fill opened MS-400,
+    asked Replace or Add below, and Add below appended the lines while keeping the code. A
+    second refresh asked nothing.
+  - No match: the full form route new-item-1 opened.
+
+  The SQL query was not run against the database, and nothing was run on the site.
+- Pending: Test on manav.local with the MS 400 sheet. The match covers only the Item Code (the
+  name), not the Item Name. If the code read differs by more than separators (for example
+  "MS400A"), no match is found.
+
+**AI features: the OpenAI model is checked first.**
+
+- Summary: Before Image to Item sends a picture, it asks OpenAI (`GET /v1/models/<model>`) whether
+  the model in Manav AI Settings exists. If it does not, or was shut down, the red box says so and
+  names the model, and nothing is sent. A found model is remembered for 6 hours. The cache key
+  holds only a short hash of the API key, never the key. If OpenAI later refuses the model with a
+  404 in a real call, the remembered answer is dropped. Saving Manav AI Settings runs the same
+  check with the key:
+  - a model that does not exist, or a key OpenAI rejects, stops the save with a message;
+  - if OpenAI cannot be reached, the settings save with an orange warning;
+  - a found model shows a green note.
+- Reason: OpenAI shut down `gpt-5-mini`, the default model, on 2026-12-11. Image to Item then
+  failed with "OpenAI answered 404". The user asked that the model is checked first. OpenAI's
+  deprecations page names `gpt-6.1-terra` as the replacement.
+- Files: `manav/manav/quotation_agent.py` (check_openai_model, forget_openai_model),
+  `manav/manav/item_image_reader.py` (check before the picture is sent),
+  `manav/manav/doctype/manav_ai_settings/manav_ai_settings.py` (check on save).
+- Testing: `py_compile` passes on all three files. check_openai_model was run with frappe and
+  requests mocked:
+  - 200 returned None, was cached, and a second call made no new request;
+  - 404 returned not_found with the message;
+  - 401 returned bad_key;
+  - a network error returned unreachable;
+  - a model name with "/" was URL-encoded;
+  - forget_openai_model cleared the cache.
+
+  This bench's Frappe was checked: `validate` runs before the password is masked
+  (document.py), and frappe.cache has set_value(expires_in_sec) and delete_value. No real call
+  to OpenAI was made, and nothing was run on the site.
+- Pending: In Manav AI Settings, set Model to a current model (`gpt-6.1-terra`) and Reasoning
+  Effort to `low`. Terra does not list `minimal`, and the effort value is not checked. DEFAULT_MODEL
+  in quotation_agent.py is still `gpt-5-mini`. Draft with AI uses tool calling, which Terra
+  supports only through OpenAI's Responses API, so it needs its own change before it works again.
+
+**Quotation Item Master and Item: "Image to Item" button fills the specifications from a picture.**
+
+- Summary: The Quotation Item Master form and the Item form have a new button, "Image to Item".
+  The user uploads a picture of a spec sheet, catalog page or brochure, and can name a model if the
+  picture is a table of several models. The AI reads the picture and returns specification lines
+  in the form "Label : value", with heading lines marked bold. If the form already has
+  specifications, the user picks Replace or Add below. Nothing is saved until the user checks the
+  result and saves.
+  - Quotation Item Master: the lines go into the Standard Specifications table, with headings
+    ticked Bold. Item Code and Item Description are filled only when they are empty.
+  - Item: the lines go into the Description (labelled "Standard Accessories", the field the prints
+    read) as a title line and a bullet list, the same form as catalog_import.py writes. Headings
+    become bold points, which the prints show bold. Item Code and Item Name are filled only on a
+    new item, and only when empty. The hidden Specifications field is not used.
+  - Item list: the button sits beside "Sub-Items Tree". It reads the picture, then opens a new Item
+    with Item Code, Item Name and the Description filled. It is shown only to users who may create
+    Items.
+- Reason: The user asked for a button that turns a picture of the specifications into the item, so
+  the lines do not have to be typed, first on Quotation Item Master and then on the Item form.
+- Files: `manav/manav/item_image_reader.py` (new: read_item_image, which calls OpenAI with the key
+  and model in Manav AI Settings and checks permission on the calling doctype),
+  `manav/public/js/image_to_item.js` (new: button, dialog and filling for both forms, plus
+  new_item_from_image for the list), `manav/public/js/item_list.js` (list button),
+  `manav/hooks.py` (doctype_js for Item and Quotation Item Master; doctype_list_js for Item),
+  `manav/manav/doctype/quotation_item_master/quotation_item_master.js` (change note only).
+- Testing: `py_compile` and `node --check` pass. clean_answer was run against a mock of frappe:
+  values were trimmed, empty rows and rows that are not objects were dropped, the Bold flag became
+  0/1, and lines were cut at 140 characters. image_to_item.js was run under Node with frappe
+  mocked, for the Item form only:
+  - New, empty item with Replace: code, name and a title plus bullet-list Description were filled.
+  - Saved item with Add below: the new list was added after the old Description, and code and
+    name were left alone.
+
+  - Item list: the button was added beside Sub-Items Tree, and a read opened new_doc("Item") with
+    code, name and Description.
+
+  Frappe's get_code_files_via_hooks was checked to accept a list for doctype_list_js.
+  - Fix after the first try on manav.local: Read Picture stayed disabled and showed nothing. The
+    dialog called `.finally()` on frappe.call's return value, which is a jQuery request with no
+    `.finally`, so the click threw an error. The dialog now uses frappe.call's `callback` and
+    `always` options, which were checked in this bench's frappe request.js. The Node mock had
+    faked `.finally`, so it did not catch this.
+  - The AI instructions now say that a value in a merged cell, spanning several model columns,
+    belongs to each of those models, and that a label wrapped over two lines is one label. This
+    came from the user's MS 400 - MS 700 wire-cut sheet. While this was being added,
+    item_image_reader.py was emptied by a failed script and was rebuilt in full. It compiles, and
+    clean_answer gives the same results as before under the mock.
+  - Errors are now always visible, because the user got an error with no message. The dialog shows
+    any failure in a red box and stays open: the server's own message, "no answer from the server"
+    (time-out or restart), "no specifications found", or a browser error while filling the form.
+    On the server, an unexpected error is saved in Error Log ("Image to Item") and shown as
+    "Image to Item failed: <type>: <message>". All four cases were run under the Node mock, and
+    the box showed the right text for each. The Model field now reads "Model name (optional)",
+    with an example.
+  - First real try on manav.local showed "No answer from the server". The site runs under
+    `bench start` (dev server on port 8006), so server errors print in that terminal, and
+    `bench restart` has no effect there. The red box now also gives the HTTP status of a reply that
+    is not JSON:
+    - status 0: the connection was lost, for example while the dev server reloaded a changed
+      Python file;
+    - 502 / 504: the request timed out;
+    - any other status: shown as is.
+
+    To do this, the dialog reads frappe.call's jQuery request (.fail and .always). This was checked
+    in this bench's request.js and run under the Node mock with 417, 502, status 0 and success.
+    Why the first try failed is still unknown; it needs the bench start terminal output.
+  - The next try gave HTTP 500 with an HTML page and no Error Log entry, so the error escaped
+    Frappe's handler, and the dev server returned its debugger page. The red box now shows that
+    page's error title and the last 8 lines of its traceback. Only `node --check` was run on this
+    change; DOMParser was not tested under Node.
+  - The red box then showed the cause of the 500: `BrokenPipeError` in frappe.errprint. Under
+    developer mode, Frappe prints the traceback of every raised error to the `bench start`
+    terminal. That terminal's pipe was broken (the process outlived its terminal), so the print
+    itself failed and hid the real message. This hits every error message on the site, not only
+    this button. read_item_image now returns {"error": message} for expected failures instead of
+    raising, and the dialog shows it. This was run against a mock of frappe: a missing key, no
+    permission and a wrong doctype each came back as a returned error, and the queued msgprint was
+    cleared. Pending: restart `bench start` from a terminal that stays open, or with its output
+    sent to a file, so other errors on the site show again. The
+  Quotation Item Master fill was not run under the mock. No call to OpenAI was made and nothing
+  was run on the site.
+- Pending: Restart and clear cache on the server (`bench restart`,
+  `bench --site <site> clear-cache`); no migrate is needed. Then test both forms in the browser with
+  a real spec picture. This needs the OpenAI key in Manav AI Settings, and each read is billed to
+  that key. PDFs are not read: upload a screenshot of the page.
+
+## 2026-12-01
+
+**Quotation Item Master: warning for an Item Code that is already there; Copy Sub-Items button.**
+
+- Summary: Quotation Item Master now warns when another record has the same Quotation Type + Item
+  Code. An orange note shows on the form as soon as the code is typed (or right after Duplicate),
+  and an orange message shows on save. It is a warning only, so the record still saves. The check
+  runs only for a new record or when Quotation Type or Item Code changes, so editing an old record
+  that was already duplicated does not show it again. The Item form and the Quotation Item Master
+  form have a new button, "Copy Sub-Items": choose another item, and its active sub-items (Quotation
+  Sub Item Master rows) are created again for this item code. Sub-items this code already has are
+  skipped. Sr No stays the same when the code has no sub-items yet; otherwise new rows are numbered
+  after the last one.
+- Reason: The user wants to create new items by duplicating old ones and editing them, and to add
+  items in bulk. Until now the same code could be saved twice without any message, and Duplicate did
+  not copy sub-items, because they are separate records. The user chose a warning rather than a
+  block, because the old data already has such pairs.
+- Files: `manav/manav/doctype/quotation_item_master/quotation_item_master.py` (warn_if_duplicate),
+  `quotation_item_master.js` (new: note on the form), `manav/manav/item_tree.py` (copy_sub_items),
+  `manav/public/js/copy_sub_items.js` (new: button and dialog), `manav/hooks.py` (doctype_js for
+  Item and Quotation Item Master).
+- Testing: All three Python files compile, and `node --check` passes on both JS files.
+  copy_sub_items was run against a mock of frappe (not on the site). It copied only active rows and
+  kept Sr No. A second press, with the code in different case, skipped everything. A new source row
+  was added with the next Sr No. Copying an item to itself was refused, and so was a source with no
+  sub-items. Nothing was run on the site, because there is no bench here.
+- Pending: Restart and clear cache on the server (`bench restart`,
+  `bench --site <site> clear-cache`); no migrate is needed. Then test in the browser on both forms.
+  A Data Import does not show the warning per row, so look for duplicates in the list afterwards
+  (group by Item Code). Sr No is still not filled automatically, and Duplicate still copies the old
+  Sr No.
 
 ## 2026-11-16
 

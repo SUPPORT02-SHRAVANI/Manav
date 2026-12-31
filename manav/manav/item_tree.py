@@ -38,6 +38,20 @@ which shows a machine list and the chosen machine's sub-items table instead of t
 reads a machine's rows with get_sub_items and switches them with set_sub_item_active.
 get_tree_nodes is kept for any caller of the tree.
 Reason: The user asked for a nicer sub-items page with its own sidebar item.
+
+CHANGE NOTE
+Date: 2026-12-01
+Change: Added copy_sub_items: the active sub-items of one item are made again for another item code
+(the "Copy Sub-Items" button on the Item form and on the Quotation Item Master form).
+Reason: The user makes new machines by duplicating an old one; Duplicate copies only the record
+itself, and the sub-items are separate Quotation Sub Item Master records.
+
+CHANGE NOTE
+Date: 2026-12-31
+Change: add_sub_item finds the last Sr No by sorting instead of "max(sr_no)"; it is now also called by
+the Machine Sub-Items page ("+ Add Sub-Item").
+Reason: Frappe 16 refuses SQL functions written as text, so adding a sub-item would stop with an
+error; the user asked to add sub-items directly on that page.
 """
 
 import frappe
@@ -210,7 +224,13 @@ def add_sub_item(item_code, sub_item_code, qty=1, rate=0, item_description=None,
 	if frappe.db.exists("Quotation Sub Item Master", {"main_item_code": item_code, "sub_item_code": sub_item_code}):
 		frappe.throw(_("{0} is already a sub-item of {1}.").format(sub_item_code, item_code))
 	sub = frappe.db.get_value("Item", sub_item_code, ["description", "item_name", "stock_uom"], as_dict=True)
-	last = frappe.db.get_value("Quotation Sub Item Master", {"main_item_code": item_code}, "max(sr_no)") or 0
+	# 2026-12-31: the highest number by sorting; Frappe 16 refuses "max(sr_no)" written as text
+	last = (
+		frappe.db.get_value(
+			"Quotation Sub Item Master", {"main_item_code": item_code}, "sr_no", order_by="sr_no desc"
+		)
+		or 0
+	)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Quotation Sub Item Master",
@@ -237,3 +257,67 @@ def set_sub_item_active(name, active):
 	doc.active = 1 if frappe.utils.cint(active) else 0
 	doc.save()
 	return doc.active
+
+
+# --- Copy the sub-items of one item to another (2026-12-01) ---
+
+# Fields copied to the new rows. The old-system fields (old_item_code, update_flag, legacy_*) are
+# left out: the copy is a new record, not one from the old system.
+COPY_FIELDS = ["sub_item_code", "sub_item_type", "uom", "qty", "rate", "amount", "net_amount", "item_description"]
+
+
+@frappe.whitelist()
+def copy_sub_items(from_item_code, to_item_code):
+	"""Make the active sub-items of `from_item_code` again as sub-items of `to_item_code`.
+
+	Sub-items are matched to their machine by Main Item Code only (not by Quotation Type), so the
+	copy serves every Quotation Type of the new code. A sub-item the new code already has is skipped,
+	so pressing the button twice adds nothing. Sr No: kept as it is when the new code has no
+	sub-items yet, else numbered after its last one. Returns {"created": [...], "skipped": [...]}.
+	"""
+	frappe.has_permission("Quotation Sub Item Master", "create", throw=True)
+	from_item_code = (from_item_code or "").strip()
+	to_item_code = (to_item_code or "").strip()
+	if not from_item_code or not to_item_code:
+		frappe.throw(_("Choose the item to copy from."))
+	if from_item_code.lower() == to_item_code.lower():
+		frappe.throw(_("Choose another item: this is the same item."))
+
+	source = frappe.get_all(
+		"Quotation Sub Item Master",
+		filters={"main_item_code": from_item_code, "active": 1},
+		fields=["sr_no", *COPY_FIELDS],
+		order_by="sr_no asc, creation asc",
+		limit_page_length=0,
+	)
+	if not source:
+		frappe.throw(_("{0} has no active sub-items to copy.").format(from_item_code))
+
+	target = frappe.get_all(
+		"Quotation Sub Item Master",
+		filters={"main_item_code": to_item_code},
+		fields=["sub_item_code", "sr_no"],
+		limit_page_length=0,
+	)
+	have = {(row.sub_item_code or "").lower() for row in target}
+	last = max([frappe.utils.cint(row.sr_no) for row in target] or [0])
+
+	created, skipped = [], []
+	for row in source:
+		if (row.sub_item_code or "").lower() in have:
+			skipped.append(row.sub_item_code)
+			continue
+		if target:
+			last += 1
+		doc = frappe.get_doc(
+			{
+				"doctype": "Quotation Sub Item Master",
+				"main_item_code": to_item_code,
+				"sr_no": last if target else row.sr_no,
+				"active": 1,
+				**{field: row.get(field) for field in COPY_FIELDS},
+			}
+		).insert()  # with the user's own permissions; an error rolls back the whole request
+		have.add((row.sub_item_code or "").lower())
+		created.append(doc.sub_item_code)
+	return {"created": created, "skipped": skipped}

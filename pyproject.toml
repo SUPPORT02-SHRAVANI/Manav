@@ -12,6 +12,10 @@ dependencies = [
     # Added 2026-10-13: Anthropic's SDK, used by manav/manav/specification_screenshot.py to read
     # a specification table from a screenshot.
     "anthropic>=1.13,<2",
+    # Added 2026-12-12: offline OCR for Image to Item (manav/manav/spec_ocr.py): reads a spec
+    # sheet picture on the server, without an API. Already in this bench's env (3.10.0 / 1.31.1).
+    "rapidocr>=3.10,<4",
+    "onnxruntime>=1.20",
 ]
 
 [build-system]

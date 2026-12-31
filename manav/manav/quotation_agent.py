@@ -58,10 +58,20 @@ returns the Prospects whose name matches (each row has party_type), leaving out 
 already has a Customer (that Customer is returned instead), and create_quotation takes the
 party_type and makes the quotation "To" that Prospect (quotation_to = Prospect).
 Reason: The user asked that Draft with AI also takes the customer name from Prospects.
+
+CHANGE NOTE
+Date: 2026-12-12
+Change: Added check_openai_model(): asks OpenAI (GET /v1/models/<model>) whether the model set in
+Manav AI Settings exists for the key, and returns a plain message when it does not. Used by Image
+to Item (item_image_reader.py) before a picture is sent, and when Manav AI Settings is saved.
+Reason: gpt-5-mini was shut down by OpenAI on 2026-12-11; the user asked that the model is checked
+first, with a clear message, instead of failing in the middle of a read.
 """
 
+import hashlib
 import json
 import time
+from urllib.parse import quote
 
 import frappe
 import requests
@@ -71,6 +81,12 @@ from frappe.utils import flt, nowdate
 from manav.manav.quotation import get_options, get_type_defaults
 
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+
+# OpenAI's model lookup: 200 = the model exists for this key, 404 = no such model (or shut down).
+OPENAI_MODELS_URL = "https://api.openai.com/v1/models/"
+
+# A model found to exist is not looked up again for this long (one extra call per few hours).
+MODEL_CHECK_CACHE_SECONDS = 6 * 3600
 
 # A small, quick model is enough: the work is picking from lists the tools return.
 DEFAULT_MODEL = "gpt-5-mini"
@@ -407,6 +423,54 @@ def get_ai_settings():
 		# "none" (or an empty site_config value) = do not send reasoning_effort
 		"effort": None if effort in ("none", "") else effort,
 	}
+
+
+def check_openai_model(api_key, model, use_cache=True):
+	"""Ask OpenAI whether `model` exists for `api_key`. Returns None when it does, else a dict
+	{"code": "not_found" | "bad_key" | "unreachable" | "error", "message": text for the user}.
+	A found model is remembered in the cache for MODEL_CHECK_CACHE_SECONDS; the cache key holds only
+	a short hash of the API key, never the key."""
+	key_hash = hashlib.sha256((api_key or "").encode()).hexdigest()[:12]
+	cache_key = f"manav:openai_model_ok:{key_hash}:{model}"
+	if use_cache and frappe.cache.get_value(cache_key):
+		return None
+	try:
+		response = requests.get(
+			OPENAI_MODELS_URL + quote(model or "", safe=""),
+			headers={"Authorization": f"Bearer {api_key}"},
+			timeout=15,
+		)
+	except requests.RequestException as e:
+		return {"code": "unreachable", "message": _("OpenAI could not be reached to check the model: {0}").format(e)}
+
+	if response.status_code == 200:
+		frappe.cache.set_value(cache_key, 1, expires_in_sec=MODEL_CHECK_CACHE_SECONDS)
+		return None
+	try:
+		detail = response.json().get("error", {}).get("message")
+	except ValueError:
+		detail = None
+	if response.status_code == 404:
+		return {
+			"code": "not_found",
+			"message": _(
+				"The model {0} does not exist at OpenAI or has been shut down. Enter a current model in Manav AI Settings (Model), for example gpt-6.1-terra, and save."
+			).format(model),
+		}
+	if response.status_code == 401:
+		return {"code": "bad_key", "message": _("OpenAI did not accept the API key in Manav AI Settings: {0}").format(detail or "401")}
+	return {
+		"code": "error",
+		"message": _("OpenAI answered {0} when checking the model {1}: {2}").format(
+			response.status_code, model, detail or response.reason
+		),
+	}
+
+
+def forget_openai_model(api_key, model):
+	"""Drop the cached "model exists" answer, e.g. after OpenAI refused the model in a real call."""
+	key_hash = hashlib.sha256((api_key or "").encode()).hexdigest()[:12]
+	frappe.cache.delete_value(f"manav:openai_model_ok:{key_hash}:{model}")
 
 
 # Tools ------------------------------------------------------------------------------------------

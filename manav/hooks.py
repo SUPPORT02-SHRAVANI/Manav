@@ -273,7 +273,16 @@ doctype_js = {
 	"Quotation": ["public/js/quotation.js", "public/js/standard_accessories.js"],
 	"Sales Order": ["public/js/quotation.js", "public/js/standard_accessories.js"],
 	"Draft PI": "public/js/standard_accessories.js",
-	"Item": "public/js/item.js",
+	# 2026-12-01: "Copy Sub-Items" button on Item and Quotation Item Master (copy_sub_items.js)
+	# 2026-12-12: "Image to Item" button on both (image_to_item.js)
+	# 2026-12-31: "Sub-Items from Image" button on Item (sub_items_from_image.js)
+	"Item": [
+		"public/js/item.js",
+		"public/js/copy_sub_items.js",
+		"public/js/image_to_item.js",
+		"public/js/sub_items_from_image.js",
+	],
+	"Quotation Item Master": ["public/js/copy_sub_items.js", "public/js/image_to_item.js"],
 	"Job Offer": "public/js/job_offer.js",
 	# 2026-11-02: the DVR's Stage / Lead Status start from the lead's; a stage sets the Next Visit Date;
 	# in the RFQ stage the DVR and the lead have Make Quotation (manav_lead_quotation.js)
@@ -307,7 +316,8 @@ doctype_js = {
 # the Draft PI is the Manav doctype Draft PI (its scripts are in its doctype folder).
 doctype_list_js = {
 	"Quotation": "public/js/quotation_list.js",
-	"Item": "public/js/item_list.js",
+	# 2026-12-12: image_to_item.js first, for the "Image to Item" button of item_list.js
+	"Item": ["public/js/image_to_item.js", "public/js/item_list.js"],
 	"Sales Order": "public/js/sales_order_list.js",
 }
 

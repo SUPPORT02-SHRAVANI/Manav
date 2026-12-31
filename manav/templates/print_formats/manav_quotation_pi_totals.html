@@ -85,7 +85,14 @@
 	Reason: The user marked the port on the price line of a CIF quotation: it should not be there.
 	Later the same day: on a quotation the CIF line takes the typed Port (custom_price_port), the
 	hidden CIF Port only when Port is empty (the user typed Dubai and got Chennai Sea Port).
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: Rupee amounts have commas in the Indian way, "INR 1,76,200.00"; other currencies as before.
+	Reason: The user asked for commas in the INR prices.
 -#}
+{#- an amount with two decimals: commas for INR, plain digits for other currencies as on the old print -#}
+{%- macro digits(value) -%}{{ frappe.utils.fmt_money(value or 0, 2, None, "#,##,###.##") if doc.currency == "INR" else ("%.2f" | format(frappe.utils.flt(value))) }}{%- endmacro -%}
 {%- set with_taxes = with_taxes if with_taxes is defined else True -%}
 {%- set is_cif = doc.get("custom_is_cif") -%}
 {%- set cif_amount = frappe.utils.flt(doc.get("custom_cif_charges")) if is_cif else 0 -%}
@@ -110,7 +117,7 @@
 	    quantity, no dots (price_no_dots), the amount at the right, bold. The PI's own line
 	    "Price <type> <port> (n NOS) ...... amount" stays in manav_proforma_invoice.html. -#}
 	{%- set _ = q.update({"price_line": ("Prices : " ~ (price_basis | trim)) if (price_basis | trim) else "Price :",
-		"price_amount": currency_label ~ " " ~ ("%.2f" | format(base)),
+		"price_amount": currency_label ~ " " ~ digits(base),
 		"price_no_dots": True}) -%}
 {%- endif -%}
 
@@ -121,11 +128,11 @@
 	{#- 2026-11-04: "CIF Charges - <port>" again, e.g. "CIF Charges - Chennai Sea Port" (the user's wording) -#}
 	{#- 2026-11-13 (later): on a quotation the typed Port is the CIF port; the hidden CIF Port only when Port is empty -#}
 	{%- set cif_port = (doc.get("custom_price_port") if doc.doctype == "Quotation" else None) or doc.get("custom_cif_port") -%}
-	{%- set _ = charge_lines.append(["CIF Charges" ~ ((" - " ~ cif_port) if cif_port else ""), currency_label ~ " " ~ ("%.2f" | format(cif_amount))]) -%}
+	{%- set _ = charge_lines.append(["CIF Charges" ~ ((" - " ~ cif_port) if cif_port else ""), currency_label ~ " " ~ digits(cif_amount)]) -%}
 {%- endif -%}
 {%- if with_taxes -%}
 	{%- for tax in (doc.get("taxes") or []) | selectattr("tax_amount") -%}
-		{%- set _ = charge_lines.append([(tax.description or tax.account_head or "Tax") ~ ((" @ " ~ ("%g" | format(tax.rate)) ~ "%") if frappe.utils.flt(tax.rate) else ""), currency_label ~ " " ~ ("%.2f" | format(frappe.utils.flt(tax.tax_amount)))]) -%}
+		{%- set _ = charge_lines.append([(tax.description or tax.account_head or "Tax") ~ ((" @ " ~ ("%g" | format(tax.rate)) ~ "%") if frappe.utils.flt(tax.rate) else ""), currency_label ~ " " ~ digits(tax.tax_amount)]) -%}
 	{%- endfor -%}
 {%- endif -%}
 {%- set _ = q.update({

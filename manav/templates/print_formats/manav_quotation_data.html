@@ -15,7 +15,7 @@
 	What `q` holds (amounts already as printable text):
 	  company, number, date (text), customer_name, address (HTML), attn, phone
 	  refs        [[name, value]]: Ref. No., Ref Dt., Sales Engg., Cust ID (always all four)
-	  currency, currency_label (US$ for USD, Rs. for INR), price_basis (of the principal)
+	  currency, currency_label (US$ for USD, else the code: INR), price_basis (of the principal)
 	  machines    [{no, code, name, image, bullets, rate, qty, uom, amount, amount_plain,
 	                 show_qty, options}]
 	              bullets: [{text, bold}] - the machine's description as a list (see 2. below)
@@ -113,7 +113,15 @@
 	Change: Also used by Manav Spares Quotation (body_template manav_spares_quotation_body.html); it
 	reads q's customer, address, terms and signer and lists doc.items itself. Nothing here changed.
 	Reason: The user asked for a spares quotation template (MM/CHMER/041).
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: Rupee amounts print "INR" (was "Rs.", and Jagdeep's own code "RS") and have commas in the
+	Indian way, "INR 1,76,200.00" (digits); US$ is unchanged ("US$ 59000.00").
+	Reason: The user asked for INR instead of Rs., and for commas in the INR prices.
 -#}
+{#- an amount with two decimals: commas for INR, plain digits for other currencies as on the old print -#}
+{%- macro digits(value) -%}{{ frappe.utils.fmt_money(value or 0, 2, None, "#,##,###.##") if doc.currency == "INR" else ("%.2f" | format(frappe.utils.flt(value))) }}{%- endmacro -%}
 {%- macro person(name) -%}{{ (name or "").split(" (")[0] | trim }}{%- endmacro -%}
 {#- text of a field that may be stored as HTML: paragraph ends become new lines, tags are removed -#}
 {%- macro plain(html) -%}
@@ -150,7 +158,9 @@
 {%- set qtype = frappe.db.get_value("Quotation Type", doc.custom_quotation_type, ["description", "currency_code"], as_dict=1) if doc.get("custom_quotation_type") else None -%}
 {%- set is_jagdeep = ((qtype.description or "") | trim | upper == "JAGDEEP") if qtype else False -%}
 {%- set currency = doc.currency or "" -%}
-{%- set currency_label = (qtype.currency_code if is_jagdeep and qtype.currency_code else {"USD": "US$", "INR": "Rs."}.get(currency, currency)) -%}
+{%- set currency_label = (qtype.currency_code if is_jagdeep and qtype.currency_code else {"USD": "US$"}.get(currency, currency)) -%}
+{#- 2026-12-31: the principal's old code "RS" is printed as INR too -#}
+{%- set currency_label = "INR" if (currency_label | trim | upper) in ("RS", "RS.") else currency_label -%}
 {%- macro amount_plain(value) -%}{{ currency_label }} {{ frappe.utils.fmt_money(value or 0, 2) }}{%- endmacro -%}
 
 {%- set lines = doc.get("items") or [] -%}
@@ -271,7 +281,7 @@
 			"qty": option.get_formatted("qty", doc),
 			"amount": option.get_formatted("amount", doc),
 			"amount_plain": amount_plain(option.amount),
-			"price_digits": "%.2f" | format(frappe.utils.flt(option.amount)),
+			"price_digits": digits(option.amount),
 		}) -%}
 	{%- endfor -%}
 	{%- set _ = q.machines.append({
@@ -286,7 +296,7 @@
 		"show_qty": frappe.utils.flt(item.qty) != 1,
 		"amount": item.get_formatted("amount", doc),
 		"amount_plain": amount_plain(item.amount),
-		"price_digits": currency_label ~ " " ~ ("%.2f" | format(frappe.utils.flt(item.amount))),
+		"price_digits": currency_label ~ " " ~ digits(item.amount),
 		"price_zero": not frappe.utils.flt(item.amount),
 		"options": options,
 	}) -%}
@@ -300,7 +310,7 @@
 		"qty": option.get_formatted("qty", doc),
 		"amount": option.get_formatted("amount", doc),
 		"amount_plain": amount_plain(option.amount),
-		"price_digits": "%.2f" | format(frappe.utils.flt(option.amount)),
+		"price_digits": digits(option.amount),
 	}) -%}
 {%- endfor -%}
 
@@ -312,7 +322,7 @@
 		amount_plain(tax.tax_amount),
 	]) -%}
 	{#- the same charge as a plain-digit line, for Classic (2026-11-02) -#}
-	{%- set _ = q.tax_lines.append([q.taxes[-1][0], currency_label ~ " " ~ ("%.2f" | format(frappe.utils.flt(tax.tax_amount)))]) -%}
+	{%- set _ = q.tax_lines.append([q.taxes[-1][0], currency_label ~ " " ~ digits(tax.tax_amount)]) -%}
 {%- endfor -%}
 
 {#- CIF charges (later 2026-10-29): a line, and added to the printed grand total -#}
@@ -327,7 +337,7 @@
 	{%- set _ = q.taxes.append(["CIF Charges" ~ ((" - " ~ cif_port) if cif_port else ""), frappe.utils.fmt_money(cif_amount, currency=doc.currency), amount_plain(cif_amount)]) -%}
 	{%- set cif_total = frappe.utils.flt(doc.grand_total) + cif_amount -%}
 	{%- set _ = q.update({"grand_total": frappe.utils.fmt_money(cif_total, currency=doc.currency), "grand_total_plain": amount_plain(cif_total), "in_words": frappe.utils.money_in_words(cif_total, doc.currency)}) -%}
-	{%- set _ = q.update({"cif_line": "CIF Charges" ~ ((" - " ~ cif_port) if cif_port else ""), "cif_digits": currency_label ~ " " ~ ("%.2f" | format(cif_amount))}) -%}
+	{%- set _ = q.update({"cif_line": "CIF Charges" ~ ((" - " ~ cif_port) if cif_port else ""), "cif_digits": currency_label ~ " " ~ digits(cif_amount)}) -%}
 {%- endif -%}
 
 {#- payment schedule and validity -#}

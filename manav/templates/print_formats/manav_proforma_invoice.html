@@ -124,7 +124,14 @@
 	Invoice); without the setting the column is printed, as before (... with HSN Code).
 	Reason: The user asked for the same three print formats on the Draft PI and Final PI as on the
 	quotation: Classic, with HSN Code and Modern.
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: Rupee amounts print "INR" (was "Rs.") with commas, "INR 1,76,200.00".
+	Reason: The user asked for INR instead of Rs., and for commas in the INR prices.
 -#}
+{#- an amount with two decimals: commas for INR, plain digits for other currencies as on the old print -#}
+{%- macro digits(value) -%}{{ frappe.utils.fmt_money(value or 0, 2, None, "#,##,###.##") if doc.currency == "INR" else ("%.2f" | format(frappe.utils.flt(value))) }}{%- endmacro -%}
 {#- a sales person whose name was taken already is stored as "NAME (CODE)"; the code is not printed -#}
 {%- macro person(name) -%}{{ (name or "").split(" (")[0] }}{%- endmacro -%}
 {#- describe(html, out): splits the description of a quotation line into points, into out.points,
@@ -247,10 +254,10 @@
 {%- set to_pay = frappe.utils.flt(doc.net_total) + cif_amount - advance.value -%}
 {#- the price line under each machine (2026-10-31): the PI's Price Type and Port joined (2026-11-02),
     else its old Price Basis, else the principal's, else the defaults of pi.DEFAULT_PRICE_TYPE and
-    DEFAULT_PRICE_PORT; the currency as on the old print (US$, Rs.) -#}
+    DEFAULT_PRICE_PORT; the currency as US$ or its code (INR; "Rs." until 2026-12-31) -#}
 {%- set price_basis = ([doc.get("custom_price_type"), doc.get("custom_price_port")] | select | map("trim") | select | join(" ")) if (doc.get("custom_price_type") or doc.get("custom_price_port")) else None -%}
 {%- set price_basis = price_basis or doc.get("custom_price_basis") or (frappe.db.get_value("Quotation Type", doc.custom_quotation_type, "price_basis") if doc.get("custom_quotation_type") else None) or "EX-WORKS FTWZ WAREHOUSE CHENNAI" -%}
-{%- set currency_label = {"USD": "US$", "INR": "Rs."}.get(doc.currency, doc.currency) -%}
+{%- set currency_label = {"USD": "US$"}.get(doc.currency, doc.currency) -%}
 {#- q.no_totals (2026-11-03): no TOTAL row when nothing is added to the price line (it only
     repeated its amount); with CIF charges or an advance the rows down to GRAND TOTAL / BALANCE are
     still printed -#}
@@ -324,7 +331,7 @@
 {%- set price_uom = ((main_items[0].uom or main_items[0].get("stock_uom")) if main_items else None) or "Nos" -%}
 {%- if main_items -%}
 	{%- set _ = q.update({"price_line": "Price " ~ price_basis ~ " (" ~ ("%g" | format(frappe.utils.flt(machine_qty))) ~ " " ~ (price_uom | upper) ~ ")",
-		"price_amount": currency_label ~ " " ~ ("%.2f" | format(frappe.utils.flt(doc.net_total)))}) -%}
+		"price_amount": currency_label ~ " " ~ digits(doc.net_total)}) -%}
 	{#- 2026-11-03 to 2026-11-04: a CIF PI with Ex-Works From printed "Prices : Ex-Works, <place>. (n
 	    NOS)" here instead. Removed: the Draft PI and Final PI always print the line above, "Price
 	    <Price Type> <Port> (n NOS) ...... amount" (the user's request; the "Prices : ..." line is the

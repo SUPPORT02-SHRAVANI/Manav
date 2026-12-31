@@ -127,7 +127,14 @@
 	Date: 2026-11-13
 	Change: Each machine has price_zero (its amount is 0); the body leaves that amount blank.
 	Reason: The user asked that a 0 amount is not printed as zero.
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: A machine's rupee price prints "INR" (was "Rs.") with commas, "INR 1,76,200.00".
+	Reason: The user asked for INR instead of Rs., and for commas in the INR prices.
 -#}
+{#- an amount with two decimals: commas for INR, plain digits for other currencies as on the old print -#}
+{%- macro digits(value) -%}{{ frappe.utils.fmt_money(value or 0, 2, None, "#,##,###.##") if doc.currency == "INR" else ("%.2f" | format(frappe.utils.flt(value))) }}{%- endmacro -%}
 {#- a sales person whose name was taken already is stored as "NAME (CODE)"; the code is not printed -#}
 {%- macro person(name) -%}{{ (name or "").split(" (")[0] }}{%- endmacro -%}
 {#- describe(html, out): splits the description of a quotation line into points, into out.points,
@@ -264,7 +271,7 @@
 	    before the Item had any has none: the Item's Specifications are used then. -#}
 	{#- no specifications are printed (no_specs, 2026-11-02): the description as points -#}
 	{%- set about = {} -%}{{- describe(item.description, about) -}}
-	{%- set _ = q.machines.append({"points": about.points, "head": about.head, "code": item.item_code, "name": item.item_name, "image": image, "spec_text": None, "description": item.description, "rate": item.get_formatted("rate", doc), "qty": item.get_formatted("qty", doc), "amount": item.get_formatted("amount", doc), "price_digits": ({"USD": "US$", "INR": "Rs."}.get(doc.currency, doc.currency or "") ~ " " ~ ("%.2f" | format(frappe.utils.flt(item.amount)))) | trim, "price_zero": not frappe.utils.flt(item.amount), "options": options}) -%}
+	{%- set _ = q.machines.append({"points": about.points, "head": about.head, "code": item.item_code, "name": item.item_name, "image": image, "spec_text": None, "description": item.description, "rate": item.get_formatted("rate", doc), "qty": item.get_formatted("qty", doc), "amount": item.get_formatted("amount", doc), "price_digits": ({"USD": "US$"}.get(doc.currency, doc.currency or "") ~ " " ~ digits(item.amount)) | trim, "price_zero": not frappe.utils.flt(item.amount), "options": options}) -%}
 {%- endfor -%}
 {%- for option in lines | selectattr("custom_main_item_code") | rejectattr("custom_main_item_code", "in", main_codes) -%}
 	{%- set about = {} -%}{{- describe(option.description, about) -}}

@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "main_item_code",
+  "main_item_name",
   "sub_item_code",
   "sr_no",
   "active",
@@ -35,6 +36,14 @@
    "in_standard_filter": 1,
    "label": "Main Item Code",
    "reqd": 1
+  },
+  {
+   "description": "Filled from the Item",
+   "fieldname": "main_item_name",
+   "fieldtype": "Data",
+   "is_virtual": 1,
+   "label": "Main Item Name",
+   "read_only": 1
   },
   {
    "fieldname": "sub_item_code",
@@ -148,7 +157,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-03 20:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manav",
  "name": "Quotation Sub Item Master",

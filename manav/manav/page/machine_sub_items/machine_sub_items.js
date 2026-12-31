@@ -15,6 +15,12 @@
 // Change: Redesigned: a machine list and a sub-items table in place of the tree (frappe.ui.Tree),
 // with counts, group filter chips, a filter on the sub-items and the Active switch.
 // Reason: The user asked to make the page nicer and to give it its own sidebar item.
+//
+// CHANGE NOTE
+// Date: 2026-12-31
+// Change: "+ Add Sub-Item" adds sub-items to the chosen machine without leaving the page
+// (item_tree.add_sub_item, as on the Item form); shown to users who may create them.
+// Reason: The user asked to give the sub-items directly here.
 
 frappe.pages["machine-sub-items"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
@@ -26,7 +32,7 @@ frappe.pages["machine-sub-items"].on_page_load = function (wrapper) {
 	page.add_inner_button(__("Sub Item Master"), () => frappe.set_route("List", "Quotation Sub Item Master"));
 
 	const esc = frappe.utils.escape_html;
-	const state = { machines: [], search: "", group: "", selected: null, sub_filter: "", rows: [], can_write: false };
+	const state = { machines: [], search: "", group: "", selected: null, sub_filter: "", rows: [], can_write: false, can_create: false };
 	add_style();
 
 	const $root = $(`<div class="msi">
@@ -139,8 +145,80 @@ frappe.pages["machine-sub-items"].on_page_load = function (wrapper) {
 			const data = r.message || {};
 			state.rows = data.rows || [];
 			state.can_write = !!data.can_write;
+			state.can_create = !!data.can_create;
 			render_detail();
 		});
+	}
+
+	// "+ Add Sub-Item": adds an Item as a sub-item of the chosen machine. The dialog stays open and
+	// is emptied after each one, so several can be added one after another; "Done" closes it.
+	function add_sub_item_dialog(code) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Add Sub-Item to {0}", [code]),
+			fields: [
+				{
+					fieldname: "sub_item_code",
+					fieldtype: "Link",
+					options: "Item",
+					label: __("Sub-Item"),
+					reqd: 1,
+					get_query: () => ({ filters: { disabled: 0 } }),
+				},
+				// ignore_validation: a new type may be typed too (Autocomplete would clear it)
+				{ fieldname: "sub_item_type", fieldtype: "Autocomplete", label: __("Type"), ignore_validation: 1 },
+				{ fieldname: "col", fieldtype: "Column Break" },
+				{ fieldname: "qty", fieldtype: "Float", label: __("Qty"), default: 1 },
+				{ fieldname: "rate", fieldtype: "Float", label: __("Rate for this machine") },
+				{ fieldname: "sec", fieldtype: "Section Break" },
+				{
+					fieldname: "item_description",
+					fieldtype: "Small Text",
+					label: __("Description"),
+					description: __("Empty: the sub-item's own description"),
+				},
+			],
+			primary_action_label: __("Add"),
+			primary_action(values) {
+				// off until the server answers, so a double click does not send it twice
+				dialog.disable_primary_action();
+				frappe
+					.call({ method: "manav.manav.item_tree.add_sub_item", args: { item_code: code, ...values } })
+					.then(() => {
+						frappe.show_alert({ message: __("Sub-item {0} added", [values.sub_item_code]), indicator: "green" });
+						// the machine's count and the totals in step without loading every machine again
+						const machine = state.machines.find((m) => m.code === code);
+						if (machine) {
+							machine.count += 1;
+							machine.active += 1;
+						}
+						render_stats();
+						render_list();
+						if (state.selected === code) select(code);
+						// ready for the next one; the type is kept, as it is often the same
+						dialog.set_values({ sub_item_code: "", qty: 1, rate: 0, item_description: "" });
+						dialog.fields_dict.sub_item_code.$input.trigger("focus");
+					})
+					// Frappe shows the reason (e.g. already a sub-item); the typed values stay
+					.catch(() => {})
+					.finally(() => dialog.enable_primary_action());
+			},
+			secondary_action_label: __("Done"),
+			secondary_action: () => dialog.hide(),
+		});
+		dialog.show();
+		// the types already in use, to choose from
+		frappe.db
+			.get_list("Quotation Sub Item Master", {
+				fields: ["sub_item_type"],
+				group_by: "sub_item_type",
+				order_by: "sub_item_type asc",
+				limit: 100,
+			})
+			.then((rows) => {
+				const types = (rows || []).map((row) => (row.sub_item_type || "").trim());
+				// "0" is an empty type in a few old records
+				dialog.fields_dict.sub_item_type.set_data(types.filter((type) => type && type !== "0"));
+			});
 	}
 
 	function render_detail() {
@@ -153,6 +231,7 @@ frappe.pages["machine-sub-items"].on_page_load = function (wrapper) {
 					${m.name ? `<div class="msi-detail-name">${esc(m.name)}</div>` : ""}
 				</div>
 				<div class="msi-detail-actions">
+					${state.can_create ? `<button type="button" class="btn btn-xs btn-primary msi-add-sub">${esc(__("+ Add Sub-Item"))}</button>` : ""}
 					<button type="button" class="btn btn-xs btn-default msi-open-item">${esc(__("Open Item"))}</button>
 					<button type="button" class="btn btn-xs btn-default msi-open-prices">${esc(__("Sub-Item Prices"))}</button>
 				</div>
@@ -164,6 +243,7 @@ frappe.pages["machine-sub-items"].on_page_load = function (wrapper) {
 				<input type="search" class="form-control input-xs msi-sub-filter" placeholder="${esc(__("Filter sub-items"))}">
 			</div>
 			<div class="msi-table-wrap"></div>`);
+		$detail.find(".msi-add-sub").on("click", () => add_sub_item_dialog(m.code));
 		$detail.find(".msi-open-item").on("click", () => frappe.set_route("Form", "Item", m.code));
 		$detail.find(".msi-open-prices").on("click", () =>
 			frappe.set_route("List", "Quotation Sub Item Master", { main_item_code: m.code })

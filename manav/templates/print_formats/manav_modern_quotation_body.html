@@ -359,6 +359,11 @@
 	machine's "Prices : ...  US$ <amount>" row is printed after its points, directly above
 	"CIF Charges - <port>". Without CIF charges it stays under the name.
 	Reason: The user asked for the Ex-Works line above the port line, as in the Classic format.
+
+	CHANGE NOTE
+	Date: 2026-12-31
+	Change: The rupee charge rows (CIF, taxes) print "INR" (was "Rs.").
+	Reason: The user asked for INR instead of Rs.
 -#}
 {#- one point of a description: "!text" (a bold list item, 2026-11-03) in bold, else as it is -#}
 {%- macro point_html(point) -%}{%- if (point or "").startswith("!") -%}<b>{{ point[1:] }}</b>{%- else -%}{{ point }}{%- endif -%}{%- endmacro -%}
@@ -506,7 +511,7 @@
 	{% if price_below %}{{ price_row }}{% endif %}
 	{#- 2026-11-13: under the last machine's points, the CIF charges and other charges as on Manav
 	    Classic Quotation: "CIF Charges - <port> . . . .  US$ 5000.00" in the price column, with the
-	    machine price's currency mark (US$ / Rs.) instead of the code (USD); printed here instead of
+	    machine price's currency mark (US$) instead of the code (USD); printed here instead of
 	    the separate lines after the table (the user's request) -#}
 	{% if kind == "machine" and q.machine_price_line and q.charge_lines and q.machines and line == q.machines[-1] %}
 	{% for charge in q.charge_lines %}
@@ -514,7 +519,7 @@
 	<tr class="mm-machine-price-row mm-charge-row">
 		<td></td>
 		<td class="mm-mprice-text mm-charge-text"{% if hsn %} colspan="2"{% endif %}>{{ charge[0] }} <span class="mm-charge-dots">{{ " ." * 120 }}</span></td>
-		<td class="mm-num mm-mprice-amount">{{ {"USD": "US$", "INR": "Rs."}.get(amount[0], amount[0]) }} {{ amount[1] if amount | length > 1 else "" }}</td>
+		<td class="mm-num mm-mprice-amount">{{ {"USD": "US$"}.get(amount[0], amount[0]) }} {{ amount[1] if amount | length > 1 else "" }}</td>
 	</tr>
 	{% endfor %}
 	{% endif %}
