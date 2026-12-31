@@ -46,6 +46,22 @@ a strip enlarged 2x (reread_header), which read "JVTC" in all five places where 
 gave "JTC" / "JNTC". OCR boxes are cached per picture (OCR_CACHE_SECONDS) so detecting the models
 and reading one runs OCR once.
 Reason: The user asked for a dropdown of the models detected in the picture.
+
+CHANGE NOTE
+Date: 2026-12-31
+Change: Two header lines joined by a tall cell beside them ("MODEL") are taken apart again
+(split_header). The series names are read once more, cell by cell and three ways, and the spelling
+found most often is used in every size (correct_names). A name belongs to a size by its place
+under it (size_spans), so the label cell is never taken for a series.
+Reason: On the user's JVTC/JVTM sheet the dropdown listed "JTC", "1000", "JNTM", "1200" instead of
+"JVTC 1000", "JVTM 1000".
+
+CHANGE NOTE
+Date: 2026-12-31
+Change: Two header lines: a value counts for the model asked only when its cell can reach that
+column (value_for_column); one printed in the other sub-column does not. Then the picture itself is
+looked at (look_at_cell): a dash, a dot or nothing gives "-", text that OCR did not read gives "?".
+Reason: OCR often skips a "-", and JVTC then took JVTM's value (Spindle Speed 1500 instead of "-").
 """
 
 import hashlib
@@ -83,7 +99,8 @@ def get_engine():
 def run_ocr(image, scale=1.0, dx=0.0, dy=0.0):
 	"""OCR on a picture (bytes or an OpenCV image); boxes [{x0, y0, x1, y1, text}], mapped back by
 	`scale` and the offset (dx, dy) when the picture is an enlarged part of the original."""
-	result = get_engine()(image)
+	# 2026-12-31: all steps named: the engine keeps the "one cell" mode of correct_names otherwise
+	result = get_engine()(image, use_det=True, use_cls=True, use_rec=True)
 	boxes = []
 	for box, text in zip(result.boxes if result.boxes is not None else [], result.txts or []):
 		text = " ".join(str(text).split())
@@ -100,12 +117,14 @@ def ocr_boxes(image_bytes):
 	small header text (often white on a coloured band) is read far better that way ("JTC" ->
 	"JVTC"). Kept in the cache for OCR_CACHE_SECONDS per picture, so finding the models and then
 	reading one costs a single OCR run."""
-	cache_key = "manav:spec_ocr:" + hashlib.sha256(image_bytes).hexdigest()
+	# 2026-12-31: "v2", so pictures cached by the older reading are read again
+	cache_key = "manav:spec_ocr:v2:" + hashlib.sha256(image_bytes).hexdigest()
 	cached = frappe.cache.get_value(cache_key)
 	if cached is not None:
 		return cached
 	boxes = run_ocr(image_bytes)
 	boxes = reread_header(image_bytes, boxes)
+	boxes = correct_names(image_bytes, boxes)
 	frappe.cache.set_value(cache_key, boxes, expires_in_sec=OCR_CACHE_SECONDS)
 	return boxes
 
@@ -113,7 +132,7 @@ def ocr_boxes(image_bytes):
 def reread_header(image_bytes, boxes):
 	"""Replace the boxes of the header line(s) by an OCR of that strip enlarged 2x, when that finds
 	at least as many cells. Without OpenCV / numpy the first reading is kept."""
-	lines = group_lines(boxes)
+	lines = split_header(group_lines(boxes))
 	header = header_lines(lines)
 	if not header:
 		return boxes
@@ -135,14 +154,79 @@ def reread_header(image_bytes, boxes):
 	return [b for b in boxes if b not in old] + new
 
 
+def correct_names(image_bytes, boxes):
+	"""Two header lines: one spelling for the series name at each place under a size ("JVTC" first,
+	"JVTM" second). Every name cell is recognised again three ways as dark text on light, and the
+	spelling with the highest total score over all sizes wins. A name that is not like the winner
+	(another series under that size) keeps its own reading; a cell OCR missed is added."""
+	lines = split_header(group_lines(boxes))
+	header = header_lines(lines)
+	if not header or header[1] is None:
+		return boxes
+	names, spans = size_spans(lines, header)
+	width = max((len(span) for _size, span in spans), default=0)
+	if not width:
+		return boxes
+	readings = {id(b): [(b["text"], 0.5)] for b in names}
+	try:
+		import cv2
+		import numpy as np
+
+		image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
+	except ImportError:
+		image = None  # without OpenCV only the first readings vote
+	if image is not None:
+		for b in names:
+			cell = image[max(0, int(b["y0"]) - 2) : int(b["y1"]) + 2, max(0, int(b["x0"]) - 6) : int(b["x1"]) + 6]
+			if not cell.size:
+				continue
+			if np.median(cell) < 128:
+				cell = 255 - cell  # white on a coloured band
+			for scale, method in ((2, cv2.INTER_CUBIC), (3, cv2.INTER_CUBIC), (3, cv2.INTER_LINEAR)):
+				big = cv2.cvtColor(cv2.resize(cell, None, fx=scale, fy=scale, interpolation=method), cv2.COLOR_GRAY2BGR)
+				result = get_engine()(big, use_det=False, use_cls=False, use_rec=True)
+				for text, score in zip(result.txts or [], result.scores or []):
+					if has_letter(text) and not has_digit(text):
+						readings[id(b)].append((" ".join(text.split()), float(score)))
+	# where each place lies from the middle of its size, from the sizes with all their names read
+	full = [(size, span) for size, span in spans if len(span) == width]
+	offsets = [sum(center_x(span[p]) - center_x(size) for size, span in full) / len(full) for p in range(width)]
+	at_place = [{} for _p in range(width)]  # place -> {size number: name box}
+	for k, (size, span) in enumerate(spans):
+		for b in span:
+			place = min(range(width), key=lambda p: abs(center_x(b) - center_x(size) - offsets[p]))
+			at_place[place][k] = b
+	added = []
+	for place, cells in enumerate(at_place):
+		if not cells:
+			continue
+		votes = Counter()
+		for b in cells.values():
+			for text, score in readings[id(b)]:
+				votes[text] += score
+		winner = votes.most_common(1)[0][0]
+		for b in cells.values():
+			if any(SequenceMatcher(None, normalize(winner), normalize(t)).ratio() >= 0.5 for t, _score in readings[id(b)]):
+				b["text"] = winner
+		# a name OCR did not see at all is added at its place, when most sizes have all their names
+		if 2 * len(full) > len(spans):
+			sample = next(iter(cells.values()))
+			half = (sample["x1"] - sample["x0"]) / 2
+			for k, (size, _span) in enumerate(spans):
+				if k not in cells:
+					x = center_x(size) + offsets[place]
+					added.append({"x0": x - half, "x1": x + half, "y0": sample["y0"], "y1": sample["y1"], "text": winner})
+	return boxes + added
+
+
 def read_specifications(image_bytes, model=""):
 	"""Read the picture and return {item_code, item_description, specifications}."""
-	return parse_boxes(ocr_boxes(image_bytes), model)
+	return parse_boxes(ocr_boxes(image_bytes), model, image_bytes)
 
 
 def detect_models(image_bytes):
 	"""The model names in the picture's header, for the dialog's dropdown (see models_in)."""
-	return models_in(group_lines(ocr_boxes(image_bytes)))
+	return models_in(split_header(group_lines(ocr_boxes(image_bytes))))
 
 
 # Parsing ------------------------------------------------------------------------------------------
@@ -184,6 +268,47 @@ def group_lines(boxes):
 	return lines
 
 
+def split_header(lines):
+	"""The lines, with a header line that is really two lines taken apart: a tall cell beside them
+	("MODEL", next to "JVTC | JVTM" over "1000") touches both, so group_lines joined them. The
+	tall cell becomes a line of its own."""
+	for i, line in enumerate(lines):
+		if len(line) >= 3:
+			break
+	else:
+		return lines
+	first, last = min(line, key=center_y), max(line, key=center_y)
+	if v_overlap(first, last) >= 0.5:
+		return lines  # one line
+	upper = [b for b in line if v_overlap(b, first) >= 0.5 and v_overlap(b, last) < 0.5]
+	lower = [b for b in line if v_overlap(b, last) >= 0.5 and v_overlap(b, first) < 0.5]
+	tall = [b for b in line if b not in upper and b not in lower]
+	parts = [tall, upper, lower] if tall else [upper, lower]
+	split = lines[:i] + parts + lines[i + 1 :]
+	# only names over numbers (or numbers over names) are two header lines; else leave it as it was
+	header = header_lines(split)
+	return split if header and header[1] is not None else lines
+
+
+def size_spans(lines, header):
+	"""For two header lines: (all name boxes, [(size box, [name boxes under / over that size])]).
+	A size reaches halfway to its neighbours. The first reaches no further left than the distance to
+	the second, so a label cell at the far left is under no size; the last has no limit at the
+	right."""
+	i, j = header
+	names, sizes = (lines[i], lines[j]) if not has_digit(lines[i][0]["text"]) else (lines[j], lines[i])
+	centers = [center_x(b) for b in sizes]
+	spans = []
+	for k, size in enumerate(sizes):
+		if k > 0:
+			left = (centers[k - 1] + centers[k]) / 2
+		else:
+			left = 2 * centers[0] - centers[1] if len(centers) > 1 else float("-inf")
+		right = (centers[k] + centers[k + 1]) / 2 if k + 1 < len(sizes) else float("inf")
+		spans.append((size, [b for b in names if left <= center_x(b) <= right]))
+	return [b for _size, span in spans for b in span], spans
+
+
 def join_parts(parts):
 	"""Join pieces of one wrapped cell: no space between a number cut in two, else one space."""
 	text = ""
@@ -197,9 +322,65 @@ def join_parts(parts):
 	return text
 
 
-def header_of(index, model_boxes, x, name):
-	"""Where to read: the header line, the label column's right edge, the column's x, the model."""
-	return {"index": index, "label_limit": min(b["x0"] for b in model_boxes) - 4, "x": x, "name": name}
+def header_of(index, model_boxes, x, name, columns=None, per_size=1):
+	"""Where to read: the header line, the label column's right edge, the column's x, the model;
+	`columns`: the middles of all sub-columns and `per_size`: how many a size has, only for two header
+	lines (value_for_column)."""
+	return {"index": index, "label_limit": min(b["x0"] for b in model_boxes) - 4, "x": x, "name": name, "columns": columns, "per_size": per_size}
+
+
+def value_for_column(value_boxes, x, columns, per_size):
+	"""The value box of one table line that counts for the column at `x`, or None when the values
+	belong to other columns. `columns`: the middles of all sub-columns, left to right; `per_size`: how
+	many sub-columns a size has (JVTC and JVTM: 2).
+	- Text over our column, or nearest to it, is taken, but not when it stands in the middle of another
+	  sub-column (JVTM's "1500" is not JVTC's).
+	- A merged cell has its text in the middle, so it reaches as far to one side as to the other: not
+	  past the table's edge ("Optional" under 1500-2000 is not for 1000), nor into the cell of the next
+	  value, which is one sub-column wide when it stands in one, else at least one size wide."""
+	spacing = (columns[-1] - columns[0]) / (len(columns) - 1)
+	in_sub_column = lambda b: any(abs(center_x(b) - c) <= 0.25 * spacing for c in columns)
+
+	def reaches(box):
+		if box["x0"] <= x <= box["x1"]:
+			return True
+		middle = center_x(box)
+		others = [b for b in value_boxes if b["x0"] >= box["x1"] or b["x1"] <= box["x0"]]
+		# with 3, 5... sub-columns the middle of a size is a sub-column too: then only when a value
+		# stands beside it
+		beside = any(abs(center_x(b) - middle) <= 1.25 * spacing for b in others)
+		if in_sub_column(box) and abs(middle - x) > 0.5 * spacing and (per_size % 2 == 0 or beside):
+			return False
+		reach = min(middle - (columns[0] - spacing / 2), columns[-1] + spacing / 2 - middle)
+		for other in others:
+			other_half = spacing / 2 if in_sub_column(other) else spacing * per_size / 2
+			reach = min(reach, abs(center_x(other) - middle) - other_half)
+		return abs(middle - x) <= reach + 0.25 * spacing
+
+	# the nearest value that reaches our column; a wide merged cell may have its text further away
+	for box in sorted(value_boxes, key=lambda b: abs(center_x(b) - x)):
+		if reaches(box):
+			# values right under each other (two table lines joined by a tall unit cell): the upper one
+			return min((b for b in value_boxes if b["x0"] < box["x1"] and b["x1"] > box["x0"]), key=center_y)
+	return None
+
+
+def look_at_cell(image, x, spacing, y0, y1):
+	"""What the picture shows at a cell for which OCR gave no value: "-" for a dash, a dot or an empty
+	cell, "?" for anything taller (text that was not read; the user fills it in). `image`: gray
+	picture or None."""
+	if image is None:
+		return "?"
+	import numpy as np
+
+	# a little inside the cell, so its border lines do not count
+	cell = image[int(y0) + 3 : int(y1) - 2, max(0, int(x - 0.4 * spacing)) : int(x + 0.4 * spacing)]
+	if not cell.size:
+		return "?"
+	ink = np.abs(cell.astype(int) - int(np.median(cell))) > 60
+	rows = np.flatnonzero(ink.any(axis=1))
+	height = rows[-1] - rows[0] + 1 if len(rows) else 0
+	return "-" if height <= 0.35 * (y1 - y0) else "?"
 
 
 def find_header(lines, model):
@@ -252,7 +433,12 @@ def find_two_line_header(lines, model):
 				# 0.8 to pick a sub-column: "JVTC" and "JVTM" are 0.75 alike, a misread "JTC" 0.86
 				subs = [b for b in lines[j] if left <= center_x(b) <= right and similar(b["text"]) >= 0.8]
 				x = center_x(max(subs, key=lambda b: similar(b["text"]))) if subs else centers[k]
-				return header_of(max(i, j), line + lines[j], x, " ".join(parts).upper())
+				# 2026-12-31: a label cell left of the names ("MODEL") does not count as a model column
+				header = header_lines(lines)
+				names = size_spans(lines, header)[0] if header and set(header) == {i, j} else lines[j]
+				columns = sorted(center_x(b) for b in names)
+				per_size = max(1, round(len(columns) / len(line)))
+				return header_of(max(i, j), line + names, x, " ".join(parts).upper(), columns if len(columns) > 1 else None, per_size)
 	return None
 
 
@@ -286,9 +472,7 @@ def header_lines(lines):
 def models_in(lines):
 	"""Model names found in the header. One header line: its cells, without the label cell at the
 	left ("Project"). Two lines: every series with every number, in the picture's order
-	("JVTC 1000", "JVTM 1000", "JVTC 1200", ...). The series names are the same in every number's
-	span, so each position takes the spelling OCR gave most often (one misread "SVTTM" among four
-	"JVTM" does not count)."""
+	("JVTC 1000", "JVTM 1000", "JVTC 1200", ...)."""
 	header = header_lines(lines)
 	if not header:
 		return []
@@ -302,26 +486,29 @@ def models_in(lines):
 			cells = line[1:]
 		return list(dict.fromkeys(b["text"] for b in cells))
 
-	names, numbers = (lines[i], lines[j]) if not has_digit(lines[i][0]["text"]) else (lines[j], lines[i])
-	centers = [center_x(b) for b in numbers]
-	spans = []
-	for k, number in enumerate(numbers):
-		left = (centers[k - 1] + centers[k]) / 2 if k > 0 else float("-inf")
-		right = (centers[k] + centers[k + 1]) / 2 if k + 1 < len(numbers) else float("inf")
-		spans.append([b["text"] for b in names if left <= center_x(b) <= right])
-	width = max((len(span) for span in spans), default=0)
-	series = []
-	for position in range(width):
-		votes = Counter(span[position] for span in spans if position < len(span))
-		series.append(votes.most_common(1)[0][0])
-	return [f"{name} {number['text']}" for number in numbers for name in series]
+	# 2026-12-31: each size with the names at its place (their spelling is settled in correct_names)
+	_names, spans = size_spans(lines, header)
+	return list(dict.fromkeys(f"{name['text']} {size['text']}" for size, span in spans for name in span))
 
 
-def parse_boxes(boxes, model=""):
-	"""Rebuild the specification lines from OCR boxes; see the module docstring."""
+def gray_image(image_bytes):
+	"""The picture in gray for look_at_cell; None without a picture or OpenCV."""
+	if not image_bytes:
+		return None
+	try:
+		import cv2
+		import numpy as np
+	except ImportError:
+		return None
+	return cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+
+def parse_boxes(boxes, model="", image_bytes=None):
+	"""Rebuild the specification lines from OCR boxes; see the module docstring. `image_bytes`: the
+	picture, to look at cells OCR gave no value for (two header lines only)."""
 	if not boxes:
 		return {"item_code": "", "item_description": "", "specifications": []}
-	lines = group_lines(boxes)
+	lines = split_header(group_lines(boxes))
 	header = find_header(lines, model)
 	if not header and normalize(model):
 		frappe.throw(
@@ -382,6 +569,8 @@ def parse_boxes(boxes, model=""):
 		elif values and rows:
 			rows[-1]["lines"].append(values)
 
+	columns = header["columns"]
+	image = gray_image(image_bytes) if columns else None
 	for row in rows:
 		label = join_parts(row["label"]).rstrip(" :")
 		if row.get("heading") and not row["lines"]:
@@ -389,10 +578,23 @@ def parse_boxes(boxes, model=""):
 			continue
 		parts = []
 		for value_boxes in row["lines"]:
-			# every model column takes the nearest value box of this line (merged cells span)
-			nearest = min(value_boxes, key=lambda b: abs(center_x(b) - column_x))
+			if columns:
+				# 2026-12-31: only a value whose cell reaches this model's column
+				nearest = value_for_column(value_boxes, column_x, columns, header["per_size"])
+				text = nearest["text"] if nearest else ""
+				if len(text) <= 1 and text not in (".", "•", "·", "-"):
+					# no value, or a lone character, which is often a misread dash: the picture decides
+					y0, y1 = min(b["y0"] for b in value_boxes), max(b["y1"] for b in value_boxes)
+					seen = look_at_cell(image, column_x, (columns[-1] - columns[0]) / (len(columns) - 1), y0, y1)
+					parts.append(text if seen == "?" and text.isascii() and text.isalnum() else seen)
+					continue
+			else:
+				# every model column takes the nearest value box of this line (merged cells span)
+				nearest = min(value_boxes, key=lambda b: abs(center_x(b) - column_x))
 			# a lone dot / bullet in a cell means "not available"
 			parts.append("-" if nearest["text"] in (".", "•", "·") else nearest["text"])
+		if len(parts) > 1:
+			parts = [part for part in parts if part != "-"] or ["-"]  # one "-" for a wrapped row
 		specs.append({"label": label, "values": [join_parts(parts)], "heading": False})
 
 	return {

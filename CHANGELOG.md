@@ -24,6 +24,31 @@ Changes to the Manav app, newest first.
 - Pending: `bench migrate` fills the empty masters with the old options and with values already used
   on leads and visits. After it, open an old lead and an old visit and save a new one of each.
 
+**Image to Item: right models in the dropdown for a two-line heading (JVTC / JVTM over 1000, 1200...).**
+
+- Summary: The dropdown lists "JVTC 1000", "JVTM 1000" ... "JVTM 2000" instead of "JTC", "1000",
+  "JNTM". The tall "MODEL" cell had joined the two heading lines into one; they are taken apart now.
+  The series names are read again cell by cell and the spelling found most often is used.
+  On such a sheet a "-" cell is filled as "-" now, not with the value of the column beside it (JVTC
+  Spindle Speed was 1500, JVTM's value). A cell with text that could not be read is filled as "?".
+- Reason: The user showed the wrong dropdown for the JVTC/JVTM sheet, and asked to fix the "-" cells.
+- Files: `manav/manav/spec_ocr.py`.
+- Testing: Run locally with RapidOCR on the user's picture: all 10 models right, and the "-" cells of
+  all 10 columns match the sheet. Seven made-up cell layouts pass. The models of 12 earlier pictures
+  are unchanged. Not checked on the site.
+- Pending: Restart the bench (Python change). On this small picture (616 px wide) some numbers and
+  labels are still misread (8000 kg as 6000), so the lines must be checked before saving.
+
+**New Item form: "Image to Item" button removed.**
+
+- Summary: A new, unsaved Item no longer shows "Image to Item". The button stays on the Item list
+  (which opens a new item filled from the picture), on saved items and on Quotation Item Master.
+- Reason: The user asked why the button shows again inside a new item.
+- Files: `manav/public/js/image_to_item.js`.
+- Testing: Run in Node with a mocked form: hidden on a new Item, shown on a saved Item and on a new
+  and saved Quotation Item Master. Not checked in a browser.
+- Pending: Clear the site's cache and reload the browser to see it.
+
 **Jagdeep EDM catalog import added to GitHub.**
 
 - Summary: `import_jagdeep_edm_catalog` loads the 15 machines of the Manav EDM catalog (MS, MK and DE

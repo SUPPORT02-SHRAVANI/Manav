@@ -77,6 +77,12 @@
 // picture: as soon as it is uploaded, detect_image_models reads it offline (the result is cached
 // for the read). The model matching the form's item code is chosen, else the first one.
 // Reason: The user asked for a dropdown of the models detected in the picture.
+//
+// CHANGE NOTE
+// Date: 2026-12-31
+// Change: A new, unsaved Item no longer has the button; a saved Item, the Item list and Quotation
+// Item Master keep it.
+// Reason: The user asked why it shows again inside a new item; the Item list already has it.
 
 (function () {
 	// hooks.py loads this file once per form; set the handlers up only once
@@ -102,6 +108,8 @@
 			refresh(frm) {
 				if (doctype === "Item") fill_pending_item(frm);
 				if (!(frm.perm[0] && frm.perm[0].write)) return;
+				// 2026-12-31: not on a new Item: the Item list's own button already makes one from a picture
+				if (doctype === "Item" && frm.is_new()) return;
 				frm.add_custom_button(__("Image to Item"), () =>
 					open_dialog({
 						doctype: frm.doctype,
